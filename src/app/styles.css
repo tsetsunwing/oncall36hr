@@ -2887,7 +2887,8 @@ button.body-marker {
   background: var(--card, #fff);
 }
 
-.creator-page__main label {
+.creator-page__main label,
+.creator-field {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -2895,11 +2896,133 @@ button.body-marker {
   font-size: var(--fs-sm);
 }
 
-.creator-page__main input {
+.creator-page__main input,
+.creator-page__main select,
+.creator-page__main textarea,
+.creator-field input,
+.creator-field select,
+.creator-field textarea {
   font: inherit;
-  padding: 0.35rem 0.5rem;
+  padding: 0.4rem 0.55rem;
   border-radius: 6px;
   border: 1px solid var(--border, #dce4e6);
+  background: #fff;
+}
+
+.creator-page__status {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent, #107c67) 10%, white);
+}
+
+.creator-section h2,
+.creator-section h3 {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.creator-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+.creator-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.creator-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0;
+}
+
+.creator-btn {
+  font: inherit;
+  padding: 0.4rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border, #dce4e6);
+  background: #fff;
+  cursor: pointer;
+}
+
+.creator-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.creator-btn--danger {
+  border-color: #c45c5c;
+  color: #8a1f1f;
+}
+
+.creator-chips {
+  margin-top: 0.75rem;
+}
+
+.creator-chips__label {
+  font-size: var(--fs-sm);
+  margin-bottom: 0.35rem;
+}
+
+.creator-chips__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.creator-chip {
+  font: inherit;
+  font-size: var(--fs-sm);
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border, #dce4e6);
+  background: #fff;
+  cursor: pointer;
+}
+
+.creator-chip.is-active {
+  border-color: var(--accent, #107c67);
+  background: color-mix(in srgb, var(--accent, #107c67) 16%, white);
+}
+
+.creator-card {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border, #dce4e6);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card, #fff) 92%, #e8eef0);
+}
+
+.creator-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.creator-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: var(--fs-sm);
+}
+
+.creator-hint {
+  color: #5a6a6e;
+  font-size: var(--fs-sm);
+}
+
+.creator-ok {
+  color: var(--accent, #107c67);
 }
 
 @media (max-width: 900px) {
