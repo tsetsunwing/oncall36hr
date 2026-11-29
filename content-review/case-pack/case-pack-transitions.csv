@@ -1,0 +1,4 @@
+﻿case_id,from_state,to_state,plain_rule_zh,require_all_keys,fail_if_missing_any,window_hours,window_minutes,note
+cap-ward-01,INITIAL,STABILISING,病房層合格抗生素＋完整給氧 → 好轉,abx_ward_regimen|oxygen_complete,,1,,
+cap-ward-01,INITIAL,WORSE,缺達標太耐 → 惡化,,abx_ward_regimen|oxygen_complete,3,,
+cap-ward-01,WORSE,STABILISING,補齊方案＋給氧＋液體 → 再穩定,abx_ward_regimen|oxygen_complete|fluid_complete,,1,,

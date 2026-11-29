@@ -1,0 +1,6 @@
+﻿effect_id,trigger_kind,trigger_ref,affect_channel,affect_target,delta_or_band,delay_sec,scope,note,review_status
+fx.o2.spo2,order,oxygen.*,vitals,spo2,+device,30,global,機制層；病例包只啟用,PENDING_CLINICAL_REVIEW
+fx.o2.po2,flag,oxygen.on,lab,po2,+8,0,global,對應現有 le.oxygen.po2,PENDING_CLINICAL_REVIEW
+fx.fluid.sbp,flag,fluid.bolus,vitals,sbp,+bolus,60,global,,PENDING_CLINICAL_REVIEW
+fx.fluid.hb,flag,fluid.bolus,lab,hb,-0.4,0,global,,PENDING_CLINICAL_REVIEW
+fx.anaphylaxis.eos,state,ANAPHYLAXIS,lab,eosinophils,up_band,0,global,待實作,PENDING_CLINICAL_REVIEW

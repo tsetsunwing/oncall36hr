@@ -29,6 +29,15 @@
 | `new-drug.csv`          | 五、新增藥物           | 一行同時寫藥典和醫囑兩張表；`DRUG` 類必須 `pharmacy_gate=true` |
 | `lab-effects.csv`       | 五、化驗受影響規則     | `flag` 必須存在於某張醫囑的 `setsFlags`                        |
 
+## 創建頁雙軌（病例包）
+
+| 目錄                         | 用途                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| [`case-pack/`](./case-pack/) | 一個 scenario 拆成多張 CSV（同創建頁 Schema v1 相容）        |
+| [`library/`](./library/)     | 選項庫／機制效果模板（O2 裝置、vital bands、action-effects） |
+
+創建頁路由：`#/creator`（匯出／匯入 JSON 或 CSV 包）。遊戲仍讀 `src/content/data/`。
+
 ## 兩個容易踩的洞
 
 1. 旗標（`sets_flags`）引擎不會讀 CSV。真正的旗標要寫在 `src/content/data/order-catalog.json` 的 `setsFlags`。

@@ -1,0 +1,9 @@
+﻿device_id,label_en,fields,flow_min,flow_max,flow_unit,fio2_min,fio2_max,notes
+nc,Nasal cannula (NC),flow,1,6,L/min,,,Q23=現有 8 款
+simple,Simple face mask,flow,5,10,L/min,,,
+venturi,Venturi mask,venturi_option,,,,24,60,選固定 % 色碼
+nrbm,Non-rebreather mask (NRBM),flow,10,15,L/min,,,
+hfnc,High-flow nasal cannula (HFNC),flow|fio2,10,60,L/min,21,100,
+niv,Non-invasive ventilation (CPAP / BiPAP),fio2|peep,,,,21,100,peep cmH2O
+bvm,Bag-valve-mask (BVM),flow,,,L/min,,,搶救
+invasive,Invasive ventilation,fio2|peep,,,,21,100,

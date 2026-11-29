@@ -2806,3 +2806,104 @@ button.body-marker {
   gap: 0.25rem;
   font-size: var(--fs-sm);
 }
+
+/* 內容創建頁（病例包殼） */
+.creator-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.25rem 2rem;
+  max-width: 1100px;
+}
+
+.creator-page__header h1 {
+  font-size: var(--fs-2xl);
+}
+
+.creator-page__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.creator-page__toolbar button,
+.creator-page__file {
+  font: inherit;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border, #dce4e6);
+  background: var(--card, #fff);
+  cursor: pointer;
+}
+
+.creator-page__file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.creator-page__file input {
+  max-width: 10rem;
+}
+
+.creator-page__layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) 1fr minmax(12rem, 16rem);
+  gap: 1rem;
+  align-items: start;
+}
+
+.creator-page__steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.creator-page__steps button {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.creator-page__steps button.is-active {
+  border-color: var(--accent, #107c67);
+  background: color-mix(in srgb, var(--accent, #107c67) 12%, white);
+}
+
+.creator-page__main,
+.creator-page__impact {
+  border: 1px solid var(--border, #dce4e6);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  background: var(--card, #fff);
+}
+
+.creator-page__main label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.65rem;
+  font-size: var(--fs-sm);
+}
+
+.creator-page__main input {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--border, #dce4e6);
+}
+
+@media (max-width: 900px) {
+  .creator-page__layout {
+    grid-template-columns: 1fr;
+  }
+}

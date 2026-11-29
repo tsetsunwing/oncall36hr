@@ -1,0 +1,4 @@
+﻿case_id,category,question_zh,key_fact_chips,hint_chips,review_status,note
+cap-ward-01,HISTORY,呢位肺炎病人，你會問啲咩病史？點解？,chip.cap.fever_cough_sputum_sob|chip.cap.elderly_atypical|chip.cap.smoking_lung_immuno_abx,chip.hint.fever_cough|chip.hint.elderly|chip.hint.smoking,PENDING_CLINICAL_REVIEW,
+cap-ward-01,PATHOLOGY,（待填）,,,PENDING_CLINICAL_REVIEW,
+cap-ward-01,PHARMACOLOGY,（待填：病房方案同過敏）,,,PENDING_CLINICAL_REVIEW,

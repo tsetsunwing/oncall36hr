@@ -1,0 +1,4 @@
+﻿case_id,state_key,label_zh,is_initial,symptoms,hr_band,sbp_band,dbp_band,spo2_band,rr_band,temp_band,rhythm,consciousness,pain_0_10,note
+cap-ward-01,INITIAL,初期不穩,true,氣促|發冷|咳嗽有痰,hr_high_110_120,sbp_normal_low,dbp_normal_low,spo2_92_95,rr_high_22_26,temp_fever_38_38_9,SINUS_RHYTHM,A,3,
+cap-ward-01,WORSE,更差／休克樣,false,頭暈|氣促|乏力,hr_very_high,sbp_shock,dbp_shock,spo2_88_91,rr_very_high,temp_high_fever,SINUS_RHYTHM,A,4,
+cap-ward-01,STABILISING,穩定緊,false,感覺好轉|少許咳嗽,hr_near_normal,sbp_normal,dbp_normal,spo2_ge_96,rr_near_normal,temp_near_normal,SINUS_RHYTHM,A,2,

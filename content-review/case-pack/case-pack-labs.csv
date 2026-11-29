@@ -1,0 +1,4 @@
+﻿case_id,test_ref,required,state_key,analyte,band_id,value,unit,note
+cap-ward-01,res.cbc,true,INITIAL,wbc,wbc_high,15.2,×10⁹/L,
+cap-ward-01,res.cbc,true,WORSE,wbc,wbc_very_high,22.4,×10⁹/L,
+cap-ward-01,res.cbc,true,STABILISING,wbc,wbc_mild_high,13.1,×10⁹/L,

@@ -1,0 +1,2 @@
+﻿case_id,device_id,flow_l_min,fio2_pct,venturi_option_id,peep_cmh2o,spo2_target_id,humidification_id,attainment_key,note
+cap-ward-01,nc,4,,,,standard_94_98,none,oxygen_complete,裝置決定可用欄；NC 用 L/min

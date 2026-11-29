@@ -1,0 +1,5 @@
+﻿target_id,label_en,spo2_low,spo2_high,note
+standard_94_98,94–98% (Standard patient),94,98,
+copd_88_92,88–92% (COPD / Type II risk),88,92,
+high_gt_95,>95% (Pregnancy / specific),95,100,
+full_100,100% (Arrest / severe trauma / CO),100,100,

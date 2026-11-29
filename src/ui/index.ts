@@ -5,3 +5,4 @@ export { SettingsPage } from './pages/SettingsPage';
 export type { ConnectionOutcome } from './pages/SettingsPage';
 export { GamePage } from './pages/GamePage';
 export type { GamePageProps } from './pages/GamePage';
+export { CreatorPage } from './pages/CreatorPage';

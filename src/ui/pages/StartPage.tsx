@@ -189,6 +189,14 @@ export function StartPage({
           >
             Layout G 示範 DEMO
           </a>
+          <a
+            className="lg-entrance-link"
+            href="#/creator"
+            data-testid="open-creator-page"
+            title="內容創建：病例包 JSON／CSV（未合併入引擎）"
+          >
+            內容創建 Creator
+          </a>
         </div>
       </header>
       <div className="setup-grid">

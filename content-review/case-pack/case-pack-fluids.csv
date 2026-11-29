@@ -1,0 +1,2 @@
+﻿case_id,solution_ref,route,volume_ml,frequency_or_bolus,display_line,attainment_key,note
+cap-ward-01,ns,IV,500,bolus,IV Normal Saline/NS 500 mL bolus,fluid_complete,

@@ -1,0 +1,4 @@
+﻿case_id,setting,regimen_id,regimen_label_zh,part_index,any_of_drug_or_class_refs,match_mode,attainment_key,allergy_do_not_block,allergy_penicillin_classes,window_hours,note
+cap-ward-01,inpatient_ward_non_severe,ward_A,IV β-lactam + doxy/macrolide,1,ceftriaxone|cefotaxime|amoxicillin-clavulanate|class.iv_beta_lactam_cap_ward,ANY_REGIMEN,abx_ward_regimen,true,penicillin,1,part 內 OR；regimen 內各 part AND
+cap-ward-01,inpatient_ward_non_severe,ward_A,IV β-lactam + doxy/macrolide,2,doxycycline|azithromycin|clarithromycin|class.macrolide,ANY_REGIMEN,abx_ward_regimen,true,penicillin,1,
+cap-ward-01,inpatient_ward_non_severe,ward_B,Respiratory FQ monotherapy,1,levofloxacin|moxifloxacin|class.respiratory_fluoroquinolone,ANY_REGIMEN,abx_ward_regimen,true,penicillin,1,

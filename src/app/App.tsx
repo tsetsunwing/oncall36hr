@@ -3,7 +3,7 @@ import { testConnection, type DevProxy } from '@/ai';
 import { LayoutGDemo } from '@/demo/layout-g';
 import { ui } from '@/i18n';
 import { loadSettings, saveSettings, type SaveSlotView, type Settings } from '@/storage';
-import { Layout, SettingsPage, StartPage } from '@/ui';
+import { CreatorPage, Layout, SettingsPage, StartPage } from '@/ui';
 import { PlayFrame } from '@/ui/frame/PlayFrame';
 import { selectStartGate } from '@/view';
 import { GameScreen } from './GameScreen';
@@ -83,6 +83,14 @@ export function App() {
     return (
       <Layout current="settings">
         <SettingsPage initial={settings} onSave={handleSave} onTestConnection={handleTest} />
+      </Layout>
+    );
+  }
+
+  if (route === 'creator') {
+    return (
+      <Layout current="start">
+        <CreatorPage />
       </Layout>
     );
   }
