@@ -78,6 +78,8 @@ export const orderSchema = z
       })
       .strict()
       .optional(),
+    /** ACTIVE 覆寫藥物嘅 sets_flags；完成醫囑時寫入病人狀態機。舊存檔冇呢欄。 */
+    effectFlags: z.array(z.string().min(1)).optional(),
     /** Explicit nurse administration history; omitted for legacy orders. */
     administrations: z
       .array(

@@ -35,6 +35,8 @@ export interface PlaceInput {
   submittedAt: number;
   /** 類別表的基線變化。目錄醫囑不用，沿用 order-effects。 */
   effectPreset?: Order['effectPreset'];
+  /** ACTIVE 覆寫藥物嘅 sets_flags，醫囑完成時寫入病人狀態機。 */
+  effectFlags?: readonly string[];
 }
 
 export function nurseSeniority(state: GameState, ctx: EngineContext) {
@@ -105,6 +107,9 @@ export function placeCatalogOrder(state: GameState, input: PlaceInput, ctx: Engi
     sampledState: null,
     gate: null,
     ...(input.effectPreset ? { effectPreset: input.effectPreset } : {}),
+    ...(input.effectFlags && input.effectFlags.length > 0
+      ? { effectFlags: [...input.effectFlags] }
+      : {}),
   };
 
   let next = registerOrder(working, base, ctx);

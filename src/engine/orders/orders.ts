@@ -262,7 +262,9 @@ export function completeOrder(state: GameState, order: Order, ctx: EngineContext
   const patient = next.patients[order.patientId];
   if (!row || !patient) return { state: next, effects };
 
-  const flags = [...new Set([...patient.hidden.fsm.flags, ...row.setsFlags])];
+  const flags = [
+    ...new Set([...patient.hidden.fsm.flags, ...row.setsFlags, ...(order.effectFlags ?? [])]),
+  ];
   const freshFlags = flags.filter((flag) => !patient.hidden.fsm.flags.includes(flag));
   const modifiers = modifiersForFlags(ctx.tables['lab-effects'], freshFlags, state.clock.t);
   const withFlags = attachDrain(

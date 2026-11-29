@@ -2,6 +2,8 @@
  * Engine 讀嘅內容表形狀。內容層（src/content）嘅 zod 推導型別結構上可直接賦值畀呢個型別，
  * 所以 engine 唔使 import content（同 EngineConfig 一樣；app 層以 TypeScript 檢查兩邊一致）。
  */
+import type { ClassEffectRow, DrugOverrideRow, EffectCategoryRow } from '@/content/drugEffectRows';
+
 export const VITAL_KEYS = ['hr', 'sbp', 'dbp', 'spo2', 'rr', 'temp'] as const;
 export type VitalKey = (typeof VITAL_KEYS)[number];
 
@@ -737,6 +739,9 @@ export interface EngineTables {
   'scoring-model': readonly ScoringModelRow[];
   'required-actions': readonly RequiredActionRow[];
   'treatment-drugs': readonly TreatmentDrugRow[];
+  'drug-class-effects': readonly ClassEffectRow[];
+  'drug-effect-overrides': readonly DrugOverrideRow[];
+  'effect-categories': readonly EffectCategoryRow[];
 }
 
 export const EMPTY_TABLES: EngineTables = {
@@ -773,4 +778,7 @@ export const EMPTY_TABLES: EngineTables = {
   'scoring-model': [],
   'required-actions': [],
   'treatment-drugs': [],
+  'drug-class-effects': [],
+  'drug-effect-overrides': [],
+  'effect-categories': [],
 };
