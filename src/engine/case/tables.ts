@@ -54,7 +54,8 @@ export interface CaseTemplateRow {
   complexity: 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
   /** 邊啲病房會出呢個病例（src/content/wards.ts 嘅代碼） */
   wards: readonly string[];
-  demographics: { name: string; age: number; sex: 'M' | 'F'; code: 'FULL' | 'DNR' };
+  /** 年齡同性別唔喺病例內寫死，開局由遊戲隨機抽（見 engine/case/demographics.ts） */
+  demographics: { name: string; code: 'FULL' | 'DNR' };
   presentingComplaint: string;
   /** Explicitly known to the player; never derive from hidden diagnoses. */
   pastMedicalHistory?: readonly string[] | undefined;

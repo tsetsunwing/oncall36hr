@@ -31,8 +31,10 @@ describe('個案初始化', () => {
     const patient = state.patients.p1;
     const template = tables['case-templates'][0];
     expect(patient?.bed).toBe(template?.bed);
-    expect(patient?.demographics.age).toBe(template?.demographics.age);
-    expect(patient?.demographics.sex).toBe(template?.demographics.sex);
+    const range = realEngine().config.patient.demographics;
+    expect(patient?.demographics.age).toBeGreaterThanOrEqual(range.ageMin);
+    expect(patient?.demographics.age).toBeLessThanOrEqual(range.ageMax);
+    expect(['M', 'F']).toContain(patient?.demographics.sex);
     expect(patient?.demographics.code).toBe(template?.demographics.code);
     expect(patient?.demographics.name).not.toBe(template?.demographics.name);
     expect(patient?.demographics.name.length).toBeGreaterThanOrEqual(2);

@@ -40,8 +40,6 @@ const CASE_COLUMNS = [
   'case_id',
   'wards',
   'name',
-  'age',
-  'sex',
   'code',
   'complaint',
   'diagnosis_id',
@@ -130,10 +128,6 @@ function readJson(path: string): unknown {
 /** 由 unknown 安全取字串；唔係字串就當空白，避免 [object Object]。 */
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
-}
-
-function num(value: unknown): number {
-  return typeof value === 'number' ? value : Number.NaN;
 }
 
 function list(value: unknown): string[] {
@@ -310,8 +304,6 @@ function casesExport(): void {
       case_id: t.id,
       wards: list(t.wards).join('|'),
       name: text(demographics?.name),
-      age: String(num(demographics?.age)),
-      sex: text(demographics?.sex),
       code: text(demographics?.code),
       complaint: text(t.presentingComplaint),
       diagnosis_id: list(t.diagnosisIds).join('|'),
@@ -407,8 +399,6 @@ function casesImport(): void {
       bed: 1,
       demographics: {
         name: pick(row, 'name', '未命名'),
-        age: Number(pick(row, 'age', '70')),
-        sex: pick(row, 'sex', 'M') === 'F' ? 'F' : 'M',
         code: pick(row, 'code', 'FULL') === 'DNR' ? 'DNR' : 'FULL',
       },
       presentingComplaint: pick(row, 'complaint', '待填').replace(/\|/gu, '、'),

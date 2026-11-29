@@ -1,2 +1,2 @@
-﻿case_id,ward_code,diagnosis_id,name_zh,name_en,search_terms,age,sex,code_status,complexity,complaint,allergies,symptoms_initial,past_history,review_status,note
-cap-ward-01,MED,pneumonia,社區型肺炎,Community-acquired pneumonia,肺炎|pneumonia|LRTI,72,M,FULL,COMPLEX,發燒、咳嗽、氣促,penicillin,氣促|發冷|咳嗽有痰,,PENDING_CLINICAL_REVIEW,示例：普通病房層；姓名唔綑綁
+﻿case_id,ward_code,diagnosis_id,name_zh,name_en,search_terms,code_status,complexity,complaint,allergies,symptoms_initial,past_history,review_status,note
+cap-ward-01,MED,pneumonia,社區型肺炎,Community-acquired pneumonia,肺炎|pneumonia|LRTI,FULL,COMPLEX,發燒、咳嗽、氣促,penicillin,氣促|發冷|咳嗽有痰,,PENDING_CLINICAL_REVIEW,示例：普通病房層；姓名唔綑綁

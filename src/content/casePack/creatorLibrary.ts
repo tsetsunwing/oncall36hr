@@ -89,11 +89,6 @@ export const WARD_OPTIONS: readonly Option[] = [
   { id: 'ICU', label: '深切治療部 ICU' },
 ];
 
-export const SEX_OPTIONS: readonly Option[] = [
-  { id: 'M', label: '男' },
-  { id: 'F', label: '女' },
-];
-
 export const CODE_STATUS_OPTIONS: readonly Option[] = [
   { id: 'FULL', label: 'FULL（全力搶救）' },
   { id: 'DNACPR', label: 'DNACPR' },

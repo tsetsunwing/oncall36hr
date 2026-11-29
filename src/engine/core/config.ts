@@ -50,6 +50,15 @@ export interface EngineConfig {
     playerTextMaxChars: number;
     alertCooldownSeconds: number;
   };
+  patient: {
+    demographics: {
+      /** 病人年齡由遊戲隨機抽（建立病人時、同 seed 同病人 id 必定相同） */
+      ageMin: number;
+      ageMax: number;
+      /** 抽中女性嘅機率（0–1） */
+      femaleShare: number;
+    };
+  };
   orders: {
     maxActionsPerParse: number;
     medicationAnchorHour: number;

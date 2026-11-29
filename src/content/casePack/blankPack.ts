@@ -14,8 +14,6 @@ export function createBlankCasePack(caseId = 'new-case-01'): CasePack {
       searchTerms: [],
     },
     patient: {
-      age: 0,
-      sex: '',
       codeStatus: 'FULL',
       complexity: 'STANDARD',
       complaint: '',

@@ -130,6 +130,18 @@ export const configSchema = z
         alertCooldownSeconds: z.number().int().min(0),
       })
       .strict(),
+    patient: z
+      .object({
+        demographics: z
+          .object({
+            ageMin: z.number().int().positive(),
+            ageMax: z.number().int().positive(),
+            femaleShare: probability,
+          })
+          .strict()
+          .refine((d) => d.ageMin <= d.ageMax, 'ageMin 唔可以大過 ageMax'),
+      })
+      .strict(),
     orders: z
       .object({
         maxActionsPerParse: z.number().int().positive(),

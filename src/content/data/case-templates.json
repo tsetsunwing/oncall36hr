@@ -5,8 +5,6 @@
     "bed": 7,
     "demographics": {
       "name": "黃國強",
-      "age": 72,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "發燒、咳嗽、氣促",
@@ -40,8 +38,6 @@
     "bed": 1,
     "demographics": {
       "name": "張婆婆",
-      "age": 79,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "右小腿紅腫疼痛",
@@ -61,8 +57,6 @@
     "bed": 2,
     "demographics": {
       "name": "何伯",
-      "age": 81,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "左前臂紅腫發熱",
@@ -82,8 +76,6 @@
     "bed": 3,
     "demographics": {
       "name": "王婆婆",
-      "age": 82,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "小便痛、間中發燒",
@@ -103,8 +95,6 @@
     "bed": 4,
     "demographics": {
       "name": "周先生",
-      "age": 55,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "小便頻密、下腹痛",
@@ -124,8 +114,6 @@
     "bed": 5,
     "demographics": {
       "name": "林太",
-      "age": 70,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "長期咳嗽、間中氣喘",
@@ -145,8 +133,6 @@
     "bed": 6,
     "demographics": {
       "name": "吳先生",
-      "age": 85,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "氣喘、痰多",
@@ -166,8 +152,6 @@
     "bed": 7,
     "demographics": {
       "name": "梁伯",
-      "age": 77,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "頭暈、血壓偏高",
@@ -187,8 +171,6 @@
     "bed": 8,
     "demographics": {
       "name": "李婆婆",
-      "age": 74,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "頭痛、血壓偏高",
@@ -208,8 +190,6 @@
     "bed": 9,
     "demographics": {
       "name": "劉太",
-      "age": 76,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "發燒、咳嗽、氣促",
@@ -239,8 +219,6 @@
     "bed": 10,
     "demographics": {
       "name": "馬伯",
-      "age": 80,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "氣促、雙腳腫",
@@ -269,8 +247,6 @@
     "bed": 11,
     "demographics": {
       "name": "鄭婆婆",
-      "age": 83,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "夜間氣促、咳嗽",
@@ -299,8 +275,6 @@
     "bed": 12,
     "demographics": {
       "name": "蔡先生",
-      "age": 63,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "黑便、頭暈",
@@ -329,8 +303,6 @@
     "bed": 13,
     "demographics": {
       "name": "譚太",
-      "age": 69,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "嘔血、上腹痛",
@@ -359,8 +331,6 @@
     "bed": 14,
     "demographics": {
       "name": "高先生",
-      "age": 58,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "胸痛、氣促",
@@ -381,8 +351,6 @@
     "bed": 15,
     "demographics": {
       "name": "趙小姐",
-      "age": 47,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "單邊腳腫、氣促",
@@ -403,8 +371,6 @@
     "bed": 7,
     "demographics": {
       "name": "陳大文",
-      "age": 58,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "胸口翳痛、出冷汗",
@@ -438,8 +404,6 @@
     "bed": 7,
     "demographics": {
       "name": "阮美玲",
-      "age": 86,
-      "sex": "F",
       "code": "FULL"
     },
     "presentingComplaint": "末期病患、精神轉差",
@@ -471,8 +435,6 @@
     "bed": 7,
     "demographics": {
       "name": "阮美玲（DNR 劇本）",
-      "age": 86,
-      "sex": "F",
       "code": "DNR"
     },
     "presentingComplaint": "末期病患、精神轉差",
@@ -504,8 +466,6 @@
     "bed": 7,
     "demographics": {
       "name": "陳大文",
-      "age": 58,
-      "sex": "M",
       "code": "FULL"
     },
     "presentingComplaint": "胸口翳痛、出冷汗",
@@ -540,8 +500,6 @@
     "bed": 11,
     "demographics": {
       "name": "鄭婆婆",
-      "age": 83,
-      "sex": "F",
       "code": "DNR"
     },
     "presentingComplaint": "夜間氣促、咳嗽",

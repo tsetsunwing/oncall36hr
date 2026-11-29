@@ -48,8 +48,6 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
       'name_zh',
       'name_en',
       'search_terms',
-      'age',
-      'sex',
       'code_status',
       'complexity',
       'complaint',
@@ -67,8 +65,6 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
         pack.diagnosis.nameZh,
         pack.diagnosis.nameEn,
         joinPipe(pack.diagnosis.searchTerms),
-        String(pack.patient.age),
-        pack.patient.sex,
         pack.patient.codeStatus,
         pack.patient.complexity,
         pack.patient.complaint,
@@ -469,8 +465,6 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
       searchTerms: splitPipe(cell(meta, 'search_terms')),
     },
     patient: {
-      age: num(cell(meta, 'age')) ?? 0,
-      sex: cell(meta, 'sex'),
       codeStatus: cell(meta, 'code_status', 'FULL'),
       complexity: cell(meta, 'complexity', 'STANDARD'),
       complaint: cell(meta, 'complaint'),
@@ -500,6 +494,17 @@ export function casePackToJson(pack: CasePack): string {
   return `${JSON.stringify(pack, null, 2)}\n`;
 }
 
+/** 舊版 JSON 可能仍有 patient.age／sex；而家由遊戲隨機抽，讀入時丟棄。 */
+function stripLegacyDemographics(
+  patient: CasePack['patient'] | undefined,
+): CasePack['patient'] | undefined {
+  if (!patient) return undefined;
+  const copy: Record<string, unknown> = { ...patient };
+  delete copy.age;
+  delete copy.sex;
+  return copy as unknown as CasePack['patient'];
+}
+
 export function casePackFromJson(text: string): CasePack {
   const raw: unknown = JSON.parse(text);
   if (typeof raw !== 'object' || raw === null) {
@@ -519,9 +524,7 @@ export function casePackFromJson(text: string): CasePack {
     ...rest,
     packVersion: CASE_PACK_VERSION,
     patient: {
-      ...(patient ?? {
-        age: 0,
-        sex: '',
+      ...(stripLegacyDemographics(patient) ?? {
         codeStatus: 'FULL',
         complexity: 'STANDARD',
         complaint: '',

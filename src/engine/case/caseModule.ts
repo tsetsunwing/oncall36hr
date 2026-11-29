@@ -13,6 +13,7 @@ import { trackBandUrgency } from '../score/priority';
 import { scoreStateExit } from '../score/requiredOrders';
 import { awayOf } from './away';
 import { evaluateFsm } from './fsm';
+import { pickDemographics } from './demographics';
 import { pickHkName } from './hkNames';
 import { seedLabs } from './labs';
 import { NORMAL_PUPILS, gcsForConsciousness } from './patient';
@@ -180,12 +181,15 @@ export function createPatientState(
   const base: VitalNumbers = { ...trajectory.target };
   const id = opts.id ?? 'p1';
   const usedNames = new Set(Object.values(state.patients).map((p) => p.demographics.name));
+  const demographics = pickDemographics(state.seed, id, ctx.config);
   const blank: Patient = {
     id,
     bed: opts.bed ?? template.bed,
     demographics: {
-      ...template.demographics,
-      name: pickHkName(state.seed, id, template.demographics.sex, usedNames),
+      name: pickHkName(state.seed, id, demographics.sex, usedNames),
+      age: demographics.age,
+      sex: demographics.sex,
+      code: template.demographics.code,
     },
     presentingComplaint: template.presentingComplaint,
     ...(template.pastMedicalHistory
@@ -213,8 +217,8 @@ export function createPatientState(
       labs: seedLabs({
         patientId: id,
         seed: state.seed,
-        sex: template.demographics.sex,
-        age: template.demographics.age,
+        sex: demographics.sex,
+        age: demographics.age,
         diagnosisIds: template.diagnosisIds,
         state: fsm.initial,
         tables: ctx.tables,

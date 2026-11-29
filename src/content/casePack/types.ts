@@ -114,8 +114,6 @@ export interface CasePack {
     readonly searchTerms: readonly string[];
   };
   readonly patient: {
-    readonly age: number;
-    readonly sex: string;
     readonly codeStatus: string;
     readonly complexity: string;
     readonly complaint: string;

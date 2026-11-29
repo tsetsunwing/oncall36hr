@@ -28,7 +28,6 @@ import {
   OXYGEN_TARGETS,
   RADIOLOGY_OPTIONS,
   RHYTHM_OPTIONS,
-  SEX_OPTIONS,
   STATE_PRESETS,
   SYMPTOM_CHIPS,
   VENTURI_OPTIONS,
@@ -166,8 +165,6 @@ export function CreatorPage() {
     if (!pack.diagnosis.id) list.push('未選／未填診斷');
     if (!pack.diagnosis.nameZh) list.push('未填中文病名');
     if (!pack.patient.complaint) list.push('未填主訴');
-    if (!pack.patient.sex) list.push('未選性別');
-    if (!pack.patient.age) list.push('未填年齡');
     if (pack.course.states.some((s) => !s.vitals.spo2.bandId)) list.push('有階段未選 SpO2 band');
     if (!pack.radiology.some((r) => r.textReport.trim())) list.push('未填影像報告');
     if (!pack.treatment.oxygen.deviceId) list.push('未選給氧裝置');
@@ -407,29 +404,6 @@ export function CreatorPage() {
                     }
                   />
                 </Field>
-                <Field label="年齡">
-                  <input
-                    type="number"
-                    min={0}
-                    max={120}
-                    value={pack.patient.age || ''}
-                    onChange={(e) =>
-                      updatePack({
-                        ...pack,
-                        patient: {
-                          ...pack.patient,
-                          age: e.target.value === '' ? 0 : Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </Field>
-                <SelectField
-                  label="性別"
-                  value={pack.patient.sex}
-                  options={SEX_OPTIONS}
-                  onChange={(sex) => updatePack({ ...pack, patient: { ...pack.patient, sex } })}
-                />
                 <SelectField
                   label="Code status"
                   value={pack.patient.codeStatus}
@@ -527,7 +501,9 @@ export function CreatorPage() {
                   加入症狀
                 </button>
               </div>
-              <p className="creator-hint">姓名唔綑綁病例；開局由遊戲產生。</p>
+              <p className="creator-hint">
+                姓名、性別同年齡唔綑綁病例；開局由遊戲隨機產生，唔使填。
+              </p>
             </div>
           ) : null}
 

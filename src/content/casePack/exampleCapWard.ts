@@ -14,8 +14,6 @@ export const EXAMPLE_CAP_WARD_PACK: CasePack = {
     searchTerms: ['肺炎', 'pneumonia', 'LRTI'],
   },
   patient: {
-    age: 72,
-    sex: 'M',
     codeStatus: 'FULL',
     complexity: 'COMPLEX',
     complaint: '發燒、咳嗽、氣促',

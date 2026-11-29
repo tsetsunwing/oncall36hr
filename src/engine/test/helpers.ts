@@ -51,6 +51,9 @@ export const testConfig: EngineConfig = {
     playerTextMaxChars: 200,
     alertCooldownSeconds: 600,
   },
+  patient: {
+    demographics: { ageMin: 18, ageMax: 90, femaleShare: 0.5 },
+  },
   orders: {
     maxActionsPerParse: 3,
     medicationAnchorHour: 8,

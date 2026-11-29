@@ -15,6 +15,8 @@
 
 兩張都由指令產生：`npm run content:cases` 出 21 個現有病例，`npm run content:drugs` 出 1587 隻藥（已填類別預設值）。
 
+病例表**冇**年齡同性別欄：每個病人開局由遊戲隨機抽（範圍同女性比例見 `src/content/config/config.json` 嘅 `patient.demographics`）。
+
 ⚠️ 這兩個匯出指令會**覆蓋**你改過的檔案。順序永遠是：先 import 舊的，再 export 新的。
 
 ## 其他七張（等內容交回來才接上引擎）
