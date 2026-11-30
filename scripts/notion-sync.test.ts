@@ -174,23 +174,29 @@ describe('notion-sync 病例 Case Scenarios', () => {
     expect(errors).toContain('超出合理範圍 0–100');
   });
 
-  it('有關鍵處理但無時限：未啟用病例只是警告（不編造時限），ACTIVE 病例為錯誤；病房代碼無效為錯誤', () => {
+  it('關鍵處理時限可留空：不是警告也不是錯誤（只有明確填寫才作時限）；時限必須大於 0；病房代碼無效為錯誤', () => {
     const row = caseRow({ '關鍵處理時限（小時）': null, 病房代碼: '["NOPE"]' });
     const plan = planNotionSync(snapshot([row]), REFS);
     expect(errorsOf(plan).join('\n')).not.toContain('關鍵處理時限');
     expect(errorsOf(plan).join('\n')).toContain('不是 wards.ts 內的病房代碼');
-    const warnings = plan.issues.filter((i) => i.severity === 'warning').map((i) => i.reason);
-    expect(warnings.join('\n')).toContain('未填關鍵處理時限');
+    const reasons = plan.issues.map((i) => i.reason).join('\n');
+    expect(reasons).not.toContain('關鍵處理時限');
     expect(plan.cases[0]?.criticalDeadlineHours).toBeNull();
+
     const active = caseRow({
       '關鍵處理時限（小時）': null,
       遊戲啟用狀態: 'ACTIVE（已啟用）',
       審核狀態: '臨床已審核',
       技術驗證狀態: '驗證通過',
     });
-    expect(errorsOf(planNotionSync(snapshot([active]), REFS)).join('\n')).toContain(
-      'ACTIVE 病例必須填寫',
-    );
+    expect(
+      planNotionSync(snapshot([active]), REFS)
+        .issues.map((i) => i.reason)
+        .join('\n'),
+    ).not.toContain('關鍵處理時限');
+
+    const bad = planNotionSync(snapshot([caseRow({ '關鍵處理時限（小時）': 0 })]), REFS);
+    expect(errorsOf(bad).join('\n')).toContain('時限必須大於 0');
   });
 
   it('疼痛欄名稱的 en dash 與 hyphen 寫法都能讀取，超出 0–10 為錯誤', () => {
