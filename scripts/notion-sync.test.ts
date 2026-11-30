@@ -439,6 +439,7 @@ describe('notion-sync @ 提及（關鍵／選擇性處理）', () => {
     expect(run('500 mg IV')).toContain('劑量單位');
     expect(run('500 mL PO')).toContain('途徑「PO」不在 Drug 目錄途徑');
     expect(run('0.5 L IV')).not.toContain('超出');
+    expect(run('500 mL IV infusion')).toBe('');
   });
 
   it('沒有 @ 提及只是警告，並提示改用 @', () => {

@@ -720,7 +720,9 @@ function parseActionLine(
         );
       }
     }
-    if (route !== '' && d.routes.length > 0 && !d.routes.includes(route)) {
+    const routeOk = (r: string): boolean =>
+      d.routes.includes(r) || (r.startsWith('IV') && d.routes.some((x) => x.startsWith('IV')));
+    if (route !== '' && d.routes.length > 0 && !routeOk(route)) {
       report(
         'error',
         `「${drugEntry.name}」途徑「${route}」不在 Drug 目錄途徑 ${d.routes.join('／')}`,

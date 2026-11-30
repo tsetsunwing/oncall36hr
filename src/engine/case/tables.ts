@@ -348,16 +348,9 @@ export type CallNeeds = 'NONE' | 'ANY_PATIENT' | 'WORST_PATIENT' | 'ABNORMAL_REP
 export interface DifficultyProfileRow {
   id: 'EASY' | 'MEDIUM' | 'HARD';
   occupancy: { min: number; max: number };
-  complexityLevel: number;
-  complexRatio: number;
   phoneVolumeUplift: number;
   nightEventMultiplier: number;
   nurseSeniority: 'SENIOR' | 'NORMAL' | 'NEW';
-}
-
-export interface RankComplexityRow {
-  id: 'HO' | 'MO' | 'RES';
-  complexityLevel: number;
 }
 
 export interface SubordinateRow {
@@ -761,7 +754,6 @@ export interface EngineTables {
   'case-results': readonly CaseResultRow[];
   consequences: readonly ConsequenceRow[];
   'difficulty-profiles': readonly DifficultyProfileRow[];
-  'rank-complexity': readonly RankComplexityRow[];
   subordinates: readonly SubordinateRow[];
   'delegation-results': readonly DelegationResultRow[];
   'call-templates': readonly CallTemplateTableRow[];
@@ -801,7 +793,6 @@ export const EMPTY_TABLES: EngineTables = {
   'case-results': [],
   consequences: [],
   'difficulty-profiles': [],
-  'rank-complexity': [],
   subordinates: [],
   'delegation-results': [],
   'call-templates': [],

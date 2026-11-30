@@ -18,7 +18,6 @@ import orderCatalog from './order-catalog.json';
 import orderEffects from './order-effects.json';
 import quickWords from './quick-words.json';
 import rankBehaviour from './rank-behaviour.json';
-import rankComplexity from './rank-complexity.json';
 import labBaselines from './lab-baselines.json';
 import labEffects from './lab-effects.json';
 import caseResults from './case-results.json';
@@ -65,7 +64,6 @@ export const rawContent: RawContent = {
     'order-effects': orderEffects,
     'quick-words': quickWords,
     'rank-behaviour': rankBehaviour,
-    'rank-complexity': rankComplexity,
     results: results,
     'lab-baselines': labBaselines,
     'lab-effects': labEffects,

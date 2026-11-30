@@ -19,7 +19,6 @@ describe('content loader', () => {
     'results',
     'consequences',
     'difficulty-profiles',
-    'rank-complexity',
     'subordinates',
     'delegation-results',
     'call-templates',

@@ -5,7 +5,6 @@
 import { z } from 'zod';
 
 const id = z.string().min(1);
-const probability = z.number().min(0).max(1);
 const reviewStatus = z.enum(['PENDING_CLINICAL_REVIEW', 'REVIEWED']);
 
 export const PLAYER_RANK_IDS = ['HO', 'MO', 'RES'] as const;
@@ -47,20 +46,9 @@ export const difficultyProfileSchema = z
       .object({ min: z.number().int().min(0), max: z.number().int().min(0) })
       .strict()
       .refine((o) => o.min <= o.max, 'min 不可大於 max'),
-    complexityLevel: z.number().int().min(1).max(3),
-    complexRatio: probability,
     phoneVolumeUplift: z.number().min(0),
     nightEventMultiplier: z.number().positive(),
     nurseSeniority: z.enum(['SENIOR', 'NORMAL', 'NEW']),
-    reviewStatus,
-  })
-  .strict();
-
-/** T13 rank-complexity */
-export const rankComplexitySchema = z
-  .object({
-    id: z.enum(PLAYER_RANK_IDS),
-    complexityLevel: z.number().int().min(1).max(3),
     reviewStatus,
   })
   .strict();
