@@ -1,3 +1,4 @@
+import type { ReportContentStatus } from '@/engine';
 import type { ReportBucket } from './reportGroup';
 import type { VitalBand } from './vitalBands';
 import type { WaveSpec } from './waveform';
@@ -212,6 +213,8 @@ export interface ReportView {
   text: string | null;
   /** 數值係佔位，未經臨床審閱（PENDING_CLINICAL_REVIEW） */
   reviewPending: boolean;
+  /** REVIEWED＝已審核；PROTOTYPE＝原型未審核；MISSING＝報告時間已到但遊戲缺少內容 */
+  contentStatus: ReportContentStatus;
   /** 報告分類：化驗、影像或即場，再用 section 分部門 */
   bucket: 'laboratory' | 'radiology' | 'poct' | 'nm';
   section: string;

@@ -56,9 +56,12 @@ const reportSchema = z
         .strict(),
     ),
     text: z.string().nullable(),
-    /** 報告文字來源；NONE＝沒有可用報告。化驗報告為 null。 */
+    /**
+     * 報告文字來源。SHARED_PROTOTYPE＝原型內容、未經審核（須標示警告）；
+     * MISSING＝報告時間已到但遊戲缺少內容。化驗報告為 null。
+     */
     source: z
-      .enum(['CASE_STATE', 'CASE_GENERAL', 'SHARED_DIAGNOSIS', 'SHARED_DEFAULT', 'NONE'])
+      .enum(['CASE_STATE', 'CASE_GENERAL', 'SHARED_REVIEWED', 'SHARED_PROTOTYPE', 'MISSING'])
       .nullable(),
     /** 採樣／拍攝完成的時間。 */
     sampledAt: z.number().int().min(0),

@@ -214,6 +214,7 @@ export function report(over: Partial<ReportView> = {}): ReportView {
     ],
     text: null,
     reviewPending: true,
+    contentStatus: 'PROTOTYPE',
     bucket: 'laboratory',
     section: 'haem',
     ...over,

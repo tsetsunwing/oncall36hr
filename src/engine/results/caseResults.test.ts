@@ -11,7 +11,7 @@ import {
   realEngine,
   zeroNoiseTables,
 } from '../test/realEngine';
-import { INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from './sample';
+import { INSUFFICIENT_DATA_TEXT, REPORT_MISSING_TEXT } from './sample';
 
 const base = zeroNoiseTables();
 const empty = { drugFormularyId: null, dose: null, route: null };
@@ -246,8 +246,8 @@ describe('個案專屬報告文字', () => {
 
     const reportB = advance(a.engine, advance(a.engine, placedB, 1805).state, 3700).state.patients
       .p1?.visible.reports[0];
-    expect(reportB?.text).toBe(NO_REPORT_TEXT);
-    expect(reportB?.source).toBe('NONE');
+    expect(reportB?.text).toBe(REPORT_MISSING_TEXT);
+    expect(reportB?.source).toBe('MISSING');
   });
 
   it('沒有個案文字也沒有適用規則：顯示未有可用報告，不借用其他檢查', () => {
@@ -257,7 +257,7 @@ describe('個案專屬報告文字', () => {
       advance(engine, feed(engine, state, [place('img.ct.abdomen.noncontrast')]).state, 1805).state,
       3700,
     ).state;
-    expect(done.patients.p1?.visible.reports[0]?.text).toBe(NO_REPORT_TEXT);
+    expect(done.patients.p1?.visible.reports[0]?.text).toBe(REPORT_MISSING_TEXT);
   });
 
   it('個案通用文字（state 為 *）在沒有指定狀態列時使用', () => {

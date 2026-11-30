@@ -2,8 +2,13 @@
  * 採樣當刻決定結果內容並凍結成快照（Order.sampleSnapshot）。
  *
  * 化驗數值次序：個案＋採樣狀態 → 個案通用 → 共用規則（病人儲存值、診斷／狀態表）→ 資料不足。
- * 報告文字次序：個案＋採樣狀態 → 個案通用 → 共用診斷規則 → 共用預設文字 → 未有可用報告。
- * 只讀 activation 為 ACTIVE 的 case-results 列；INACTIVE 列等同不存在。
+ * 報告文字次序（只在報告時間已到後才顯示）：
+ *   1. 已審核而且已啟用的個案報告（個案＋採樣狀態，其次個案通用）；
+ *   2. 已審核的共用報告（先按診斷，再用共用預設文字）；
+ *   3. 原型共用內容：只有「報告綁定了病人的診斷」才算確認適用，並標示為原型、未經審核；
+ *   4. 以上皆無：顯示「報告內容尚未設定（遊戲資料待補充）」，不會自動產生正常報告，
+ *      也不會借用其他診斷或其他病人的異常文字。
+ * 只讀 activation 為 ACTIVE 而且 REVIEWED 的 case-results 列；INACTIVE 或未審核的列等同不存在。
  * 治療修飾值一律疊在數值之上，轉換狀態不會清除已套用的修飾值。
  */
 import { labValueAt, readingForReport, roundTo } from '../case/labs';
@@ -14,7 +19,7 @@ import type { SampleSnapshot } from '../orders/orderTypes';
 
 export const ANY_STATE = '*';
 export const INSUFFICIENT_DATA_TEXT = '資料不足';
-export const NO_REPORT_TEXT = '未有可用報告';
+export const REPORT_MISSING_TEXT = '報告內容尚未設定（遊戲資料待補充）';
 
 type SampleLab = SampleSnapshot['labs'][string];
 type SampleText = NonNullable<SampleSnapshot['text']>;
@@ -28,6 +33,7 @@ export function activeCaseRows(
   return tables['case-results'].filter(
     (row) =>
       row.activation === 'ACTIVE' &&
+      row.reviewStatus === 'REVIEWED' &&
       row.caseTemplateId === caseTemplateId &&
       row.resultId === resultId,
   );
@@ -116,10 +122,14 @@ function resolveLab(
   return shared === undefined ? undefined : { value: shared, source: 'SHARED' };
 }
 
-function resolveText(
+/**
+ * 解析共用／個案報告文字。引擎與缺口清單共用這一個函式，確保兩邊結果一致。
+ * 傳回 undefined ＝ 報告內容尚未設定。
+ */
+export function resolveReportText(
   result: ResultRow,
   rows: readonly CaseResultRow[],
-  patient: Patient,
+  diagnosisIds: readonly string[],
   state: string,
 ): SampleText | undefined {
   const hit = pickCaseRow(
@@ -134,17 +144,23 @@ function resolveText(
       abnormal: hit.row.abnormal ?? false,
     };
   }
-  for (const diagnosisId of patient.hidden.diagnosisIds) {
+  const reviewed = result.reviewStatus === 'REVIEWED';
+  for (const diagnosisId of diagnosisIds) {
     const bucket = result.textByDiagnosis?.[diagnosisId];
     if (!bucket) continue;
     const entry = bucket[state] ?? bucket[ANY_STATE];
-    if (entry)
-      return { source: 'SHARED_DIAGNOSIS', template: entry.text, abnormal: entry.abnormal };
+    if (entry) {
+      return {
+        source: reviewed ? 'SHARED_REVIEWED' : 'SHARED_PROTOTYPE',
+        template: entry.text,
+        abnormal: entry.abnormal,
+      };
+    }
   }
-  if (result.sharedDefault === 'DISABLED') return undefined;
+  if (!reviewed) return undefined;
   const fallback = result.textByState[state] ?? result.textByState[ANY_STATE];
   return fallback
-    ? { source: 'SHARED_DEFAULT', template: fallback.text, abnormal: fallback.abnormal }
+    ? { source: 'SHARED_REVIEWED', template: fallback.text, abnormal: fallback.abnormal }
     : undefined;
 }
 
@@ -169,7 +185,10 @@ export function captureSample(
     sampledAt: t,
     state,
     labs,
-    text: result.kind === 'REPORT' ? (resolveText(result, rows, patient, state) ?? null) : null,
+    text:
+      result.kind === 'REPORT'
+        ? (resolveReportText(result, rows, patient.hidden.diagnosisIds, state) ?? null)
+        : null,
     tokens: { ...vitalTokens(patient, tables), ...patientTokens(patient) },
   };
 }

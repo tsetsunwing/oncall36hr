@@ -255,7 +255,6 @@ export interface ResultRow {
   reviewStatus: ReviewStatus;
   items: readonly ResultItemRow[];
   textByState: Readonly<Record<string, { text: string; abnormal: boolean }>>;
-  sharedDefault?: 'PROTOTYPE' | 'DISABLED' | undefined;
   textByDiagnosis?:
     | Readonly<Record<string, Readonly<Record<string, { text: string; abnormal: boolean }>>>>
     | undefined;

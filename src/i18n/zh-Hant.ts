@@ -143,7 +143,8 @@ export const ui = {
         FAILED: '失敗',
       },
       executorKind: { NURSE: '護士', SUBORDINATE: '下屬同事', PLAYER: '你親自' },
-      resultStatus: { PENDING: '等待報告', REPORTED: '報告已出' },
+      resultStatus: { PENDING: '等待報告（報告時間未到）', REPORTED: '報告已出' },
+      reportMissing: '報告時間已到，內容尚未設定',
       viewResult: '查看結果',
       cancel: '取消',
       cancelLabel: (label: string) => `取消 ${label}`,
@@ -502,6 +503,8 @@ export const ui = {
       flag: { H: '偏高', L: '偏低' } as Record<string, string>,
       tableCaption: (label: string) => `${label} 報告`,
       pending: '數值為佔位資料，尚待臨床人員核對。',
+      prototypeWarning: '此報告為原型內容，尚未經臨床審核，只供遊戲試玩，不代表真實臨床資料。',
+      missingContent: '報告時間已到，但遊戲尚未設定此報告的內容，已記入資料缺口清單。',
     },
     aiFailure: {
       heading: '無法取得 AI 回應',
