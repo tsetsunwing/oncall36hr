@@ -101,6 +101,7 @@ function setting(over: Record<string, unknown>): NotionRow {
     病程階段: '初始',
     '症狀／體徵': rel(PAIN_ID),
     狀態: '有',
+    部位: '["腹部中央"]',
     審核狀態: '草稿',
     ...over,
   };
@@ -154,21 +155,18 @@ const THREE_PHASES = (): NotionRow[] => [
     程度: 6,
     性質: '間歇性',
     部位: '["腹部中央"]',
-    '作為主要疼痛（遊戲疼痛分數）': '__YES__',
   }),
   setting({
     病程階段: '惡化',
     程度: 9,
     性質: '持續性',
     部位: '["腹部中央"]',
-    '作為主要疼痛（遊戲疼痛分數）': '__YES__',
   }),
   setting({
     病程階段: '穩定',
     程度: 1,
     性質: '間歇性',
     部位: '["腹部中央"]',
-    '作為主要疼痛（遊戲疼痛分數）': '__YES__',
   }),
 ];
 
@@ -261,9 +259,9 @@ describe('病例設定：階段、狀態及程度', () => {
   it('2. 有、沒有、未評估能分清楚；沒有設定列不等於沒有', () => {
     const plan = planSignsSymptoms(
       snapshot([
-        setting({ '症狀／體徵': rel(NAUSEA_ID), 狀態: '沒有' }),
-        setting({ '症狀／體徵': rel(VOMIT_ID), 狀態: '未知／未評估' }),
-        setting({ '症狀／體徵': rel(TENDER_ID), 狀態: '有' }),
+        setting({ '症狀／體徵': rel(NAUSEA_ID), 狀態: '沒有', 部位: undefined }),
+        setting({ '症狀／體徵': rel(VOMIT_ID), 狀態: '未知／未評估', 部位: undefined }),
+        setting({ '症狀／體徵': rel(TENDER_ID), 狀態: '有', 部位: undefined }),
       ]),
     );
     expect(plan.issues).toEqual([]);
@@ -301,72 +299,139 @@ describe('病例設定：階段、狀態及程度', () => {
     expect(run(setting({ 狀態: '沒有', 程度: 4 }))).toContain('必須留空或為 0');
     expect(run(setting({ 程度: '很痛' }))).toContain('程度必須是數字');
     expect(run(setting({ '持續時間（小時）': -1 }))).toContain('持續時間');
-    expect(
-      run(setting({ '作為主要疼痛（遊戲疼痛分數）': '__YES__', '症狀／體徵': rel(VOMIT_ID) })),
-    ).toContain('不是疼痛類項目');
-    expect(run(setting({}), [setting({})])).toContain('同一病例、同一階段已有這個項目的設定');
+    const tender = (): NotionRow => setting({ '症狀／體徵': rel(TENDER_ID) });
+    expect(run(tender(), [tender()])).toContain('同一病例、同一階段已有這個項目的設定');
   });
 
   it('同一階段的不同項目（例如腹痛及腰背痛）不算重複', () => {
     const plan = planSignsSymptoms(
       snapshot([
-        setting({ 程度: 6, '作為主要疼痛（遊戲疼痛分數）': '__YES__' }),
-        setting({ '症狀／體徵': rel(BACK_PAIN_ID), 程度: 4 }),
+        setting({ 程度: 6 }),
+        setting({ '症狀／體徵': rel(BACK_PAIN_ID), 部位: '["腰背"]', 程度: 4 }),
       ]),
     );
     expect(errorsOf(plan)).toBe('');
-    expect(warningsOf(plan)).toBe('');
-    expect(plan.phases.find((p) => p.phase === 'INITIAL')?.gameValues.pain).toBe(6);
   });
 });
 
-describe('4. 結構化疼痛與遊戲現有疼痛機制', () => {
-  it('階段疼痛欄與主要疼痛程度不一致為錯誤，不會出現兩個疼痛數字', () => {
-    const plan = planSignsSymptoms(
-      snapshot([setting({ 程度: 7, '作為主要疼痛（遊戲疼痛分數）': '__YES__' })]),
+describe('4. 多部位疼痛（部位＋分數＝一個疼痛項目）', () => {
+  it('疼痛項目必須有單一部位及分數，不從補充文字推斷', () => {
+    const run = (...rows: NotionRow[]): string => errorsOf(planSignsSymptoms(snapshot(rows)));
+    expect(run(setting({ 部位: undefined, 程度: 6 }))).toContain('疼痛項目必須選一個部位');
+    expect(run(setting({ 部位: '["腹部中央","腰背"]', 程度: 6 }))).toContain(
+      '疼痛項目必須選一個部位',
     );
-    expect(errorsOf(plan)).toContain('階段疼痛欄 6 與主要疼痛程度 7 不一致');
+    expect(
+      run(setting({ 部位: undefined, 程度: 6, '補充文字（不作對應依據）': '右下腹痛' })),
+    ).toContain('疼痛項目必須選一個部位');
+    expect(run(setting({ 程度: undefined }))).toContain('疼痛項目必須填 0–10 分數');
   });
 
-  it('同一階段兩個主要疼痛為錯誤', () => {
-    const plan = planSignsSymptoms(
+  it('同一階段不同部位可各有分數；同一部位重複為錯誤', () => {
+    const ok = planSignsSymptoms(
       snapshot([
-        setting({ 程度: 6, '作為主要疼痛（遊戲疼痛分數）': '__YES__' }),
-        setting({
-          '症狀／體徵': rel(BACK_PAIN_ID),
-          程度: 6,
-          '作為主要疼痛（遊戲疼痛分數）': '__YES__',
-        }),
+        setting({ 程度: 6 }),
+        setting({ 部位: '["腰背"]', 程度: 4 }),
+        setting({ 部位: '["右下腹"]', 程度: 8, '症狀／體徵': rel(BACK_PAIN_ID) }),
       ]),
     );
-    expect(errorsOf(plan)).toContain('同一階段只可有一個主要疼痛');
+    expect(errorsOf(ok)).toBe('');
+    const dup = planSignsSymptoms(
+      snapshot([
+        setting({ 程度: 6 }),
+        setting({ '症狀／體徵': rel(BACK_PAIN_ID), 部位: '["腹部中央"]', 程度: 4 }),
+      ]),
+    );
+    expect(errorsOf(dup)).toContain('同一部位已有疼痛項目');
   });
 
-  it('多處疼痛未指定主要疼痛時只警告，遊戲仍只用階段疼痛欄', () => {
+  it('兩個或以上疼痛項目：全部儲存、不自行彙總；遊戲只讀階段疼痛欄', () => {
     const plan = planSignsSymptoms(
-      snapshot([setting({ 程度: 6 }), setting({ '症狀／體徵': rel(BACK_PAIN_ID), 程度: 4 })]),
+      snapshot([setting({ 程度: 3 }), setting({ 部位: '["腰背"]', 程度: 9 })]),
     );
     expect(errorsOf(plan)).toBe('');
-    expect(warningsOf(plan)).toContain('多處疼痛但未指定主要疼痛');
+    expect(warningsOf(plan)).toContain('彙總規則尚未決定');
     const initial = plan.phases.find((p) => p.phase === 'INITIAL');
+    expect(initial?.painItems.map((i) => [i.area, i.score])).toEqual([
+      ['CENTRAL_ABDOMEN', 3],
+      ['LUMBAR_BACK', 9],
+    ]);
+    expect(initial?.painAggregation).toBe('UNDECIDED');
     expect(initial?.gameValues.pain).toBe(6);
     expect(initial?.painSource).toBe('PHASE_PAIN_FIELD');
   });
 
-  it('階段疼痛欄空白時採用主要疼痛並警告；兩邊都沒有則保持未知', () => {
+  it('兩個疼痛項目而階段疼痛欄空白：遊戲疼痛分數保持未設定，不取最高或平均', () => {
     const plan = planSignsSymptoms(
-      snapshot([setting({ 程度: 5, '作為主要疼痛（遊戲疼痛分數）': '__YES__' })], CATALOG, [
+      snapshot([setting({ 程度: 3 }), setting({ 部位: '["腰背"]', 程度: 9 })], CATALOG, [
         caseRow({ '初始｜疼痛 0-10': undefined }),
       ]),
     );
-    expect(errorsOf(plan)).toBe('');
-    expect(warningsOf(plan)).toContain('階段疼痛欄空白');
-    expect(plan.phases.find((p) => p.phase === 'INITIAL')?.gameValues.pain).toBe(5);
+    const initial = plan.phases.find((p) => p.phase === 'INITIAL');
+    expect(initial?.gameValues.pain).toBeNull();
+    expect(initial?.painSource).toBe('NONE');
+  });
+
+  it('只有一個疼痛項目時不需要彙總；階段疼痛欄不一致為錯誤，空白則採用並警告', () => {
+    const mismatch = planSignsSymptoms(snapshot([setting({ 程度: 7 })]));
+    expect(errorsOf(mismatch)).toContain('階段疼痛欄 6 與唯一疼痛項目 7 不一致');
+
+    const blank = planSignsSymptoms(
+      snapshot([setting({ 程度: 5 })], CATALOG, [caseRow({ '初始｜疼痛 0-10': undefined })]),
+    );
+    expect(errorsOf(blank)).toBe('');
+    expect(warningsOf(blank)).toContain('階段疼痛欄空白');
+    const initial = blank.phases.find((p) => p.phase === 'INITIAL');
+    expect(initial?.gameValues.pain).toBe(5);
+    expect(initial?.painSource).toBe('SINGLE_PAIN_ITEM');
+    expect(initial?.painAggregation).toBe('NOT_NEEDED');
 
     const none = planSignsSymptoms(
       snapshot([], CATALOG, [caseRow({ '初始｜疼痛 0-10': undefined })]),
     );
     expect(none.phases.find((p) => p.phase === 'INITIAL')?.gameValues.pain).toBeNull();
+  });
+
+  it('「沒有疼痛」與有分數的疼痛項目不可並存；單獨「沒有疼痛」代表已評估為 0', () => {
+    const conflict = planSignsSymptoms(
+      snapshot([setting({ 程度: 6 }), setting({ 狀態: '沒有', 部位: undefined })]),
+    );
+    expect(errorsOf(conflict)).toContain('同時有「沒有疼痛」');
+    const absent = planSignsSymptoms(
+      snapshot([setting({ 狀態: '沒有', 部位: undefined })], CATALOG, [
+        caseRow({ '初始｜疼痛 0-10': undefined }),
+      ]),
+    );
+    expect(errorsOf(absent)).toBe('');
+    const initial = absent.phases.find((p) => p.phase === 'INITIAL');
+    expect(initial?.painAbsent).toBe(true);
+    expect(initial?.gameValues.pain).toBe(0);
+  });
+
+  it('未知／未評估不會被當成 0，並標示為 explicitUnknown', () => {
+    const plan = planSignsSymptoms(
+      snapshot(
+        [
+          setting({ 狀態: '未知／未評估', 部位: undefined, 程度: undefined }),
+          setting({ '症狀／體徵': rel(NAUSEA_ID), 狀態: '未知／未評估', 部位: undefined }),
+        ],
+        CATALOG,
+        [caseRow({ '初始｜疼痛 0-10': undefined })],
+      ),
+    );
+    expect(errorsOf(plan)).toBe('');
+    const initial = plan.phases.find((p) => p.phase === 'INITIAL');
+    expect(initial?.gameValues.pain).toBeNull();
+    expect(initial?.gameValues.nausea).toBeNull();
+    expect(initial?.explicitUnknown).toEqual(['PAIN', 'NAUSEA']);
+  });
+
+  it('已停用的「作為主要疼痛」被忽略並提示', () => {
+    const plan = planSignsSymptoms(
+      snapshot([setting({ 程度: 6, '（已停用）作為主要疼痛': '__YES__' })]),
+    );
+    expect(errorsOf(plan)).toBe('');
+    expect(warningsOf(plan)).toContain('此欄已停用並被忽略');
   });
 
   it('結構化數值經遊戲的 symptomFor 讀出，與設定一致（疼痛、噁心、煩躁）', () => {

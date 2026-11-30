@@ -61,6 +61,7 @@ import {
 
 const DB_CATALOG = '症狀及體徵目錄 Signs & Symptoms';
 const DB_SETTINGS = '病例症狀及體徵設定';
+const DEPRECATED_PRIMARY_PAIN_FIELD = '（已停用）作為主要疼痛';
 
 export interface SignSnapshotExtras {
   readonly signCatalog?: readonly NotionRow[] | undefined;
@@ -70,7 +71,23 @@ export interface SignSnapshotExtras {
 export type SignState = 'PRESENT' | 'ABSENT' | 'UNKNOWN';
 export type SignQuality = 'INTERMITTENT' | 'CONTINUOUS';
 export type SignLaterality = 'LEFT' | 'RIGHT' | 'BOTH' | 'NOT_APPLICABLE';
-export type PainSource = 'PRIMARY_PAIN_ROW' | 'PHASE_PAIN_FIELD' | 'NONE';
+/**
+ * 遊戲現有單一疼痛分數的來源。多部位疼痛的彙總規則尚未由 Eric 決定，
+ * 所以兩個或以上疼痛項目時，只會讀階段疼痛欄，不會自行取最高分或平均。
+ */
+export type PainSource = 'PHASE_PAIN_FIELD' | 'SINGLE_PAIN_ITEM' | 'ABSENT_ROW' | 'NONE';
+export type MechanismLink = 'PAIN' | 'AGITATION' | 'NAUSEA';
+
+/** 疼痛項目＝部位＋0–10 分數。 */
+export interface PainItem {
+  readonly settingPageId: string;
+  readonly signId: string;
+  readonly area: string;
+  readonly score: number;
+  readonly quality: SignQuality | null;
+  readonly laterality: SignLaterality | null;
+  readonly durationHours: number | null;
+}
 
 export interface CaseSignSetting {
   readonly pageId: string;
@@ -84,7 +101,6 @@ export interface CaseSignSetting {
   readonly sites: readonly string[];
   readonly laterality: SignLaterality | null;
   readonly durationHours: number | null;
-  readonly isPrimaryPain: boolean;
   readonly reviewStatus: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
   /** 補充文字：只供人閱讀，不作對應依據。 */
   readonly note: string;
@@ -102,6 +118,14 @@ export interface CasePhaseSigns {
     readonly nausea: number | null;
   };
   readonly painSource: PainSource;
+  /** 這個階段所有「有」的疼痛項目，每項獨立記錄部位及分數；只儲存，尚未接入遊戲彙總。 */
+  readonly painItems: readonly PainItem[];
+  /** 明確標示「沒有疼痛」（已評估、確定沒有）。 */
+  readonly painAbsent: boolean;
+  /** 明確標示「未知／未評估」而沒有數值的機制；遊戲現時會把這些讀成預設 0，這是已知差異。 */
+  readonly explicitUnknown: readonly MechanismLink[];
+  /** 兩個或以上疼痛項目時為 UNDECIDED（等 Eric 決定）；否則 NOT_NEEDED。 */
+  readonly painAggregation: 'NOT_NEEDED' | 'UNDECIDED';
   /** 給 AI 描述用的文字提示：不含任何數字。 */
   readonly hintText: readonly string[];
   /** 舊「症狀及徵象」文字，逐項原文保留。 */
@@ -532,7 +556,26 @@ function planSettings(
       err('持續時間（小時）', `持續時間 ${String(durationHours)} 必須介乎 0 至 8760 小時`);
     }
 
-    const isPrimaryPain = checkbox(row, '作為主要疼痛（遊戲疼痛分數）');
+    if (checkbox(row, DEPRECATED_PRIMARY_PAIN_FIELD)) {
+      warn(
+        DEPRECATED_PRIMARY_PAIN_FIELD,
+        '此欄已停用並被忽略；多部位疼痛每列各自記錄部位及分數，不再指定主要疼痛',
+      );
+    }
+
+    if (item !== undefined && item.link === 'PAIN' && state !== undefined) {
+      if (state === 'PRESENT') {
+        if (sites.length !== 1) {
+          err('部位', '疼痛項目必須選一個部位；多個部位請新增多列，每列各有部位及分數');
+        }
+        if (severity === null) {
+          err(
+            '程度',
+            '疼痛項目必須填 0–10 分數（部位＋分數＝一個疼痛項目）；未評估請把狀態改為「未知／未評估」',
+          );
+        }
+      }
+    }
 
     if (item !== undefined && state !== undefined) {
       const range = SCALE_RANGE[item.scale];
@@ -555,9 +598,6 @@ function planSettings(
         if (extras.length > 0)
           warn(extras.join('、'), '狀態不是「有」，此欄位不會被遊戲使用，建議清空');
       }
-      if (isPrimaryPain && item.link !== 'PAIN') {
-        err('作為主要疼痛（遊戲疼痛分數）', `「${item.nameZh}」不是疼痛類項目，不可作為主要疼痛`);
-      }
     }
 
     if (
@@ -570,12 +610,17 @@ function planSettings(
       continue;
     }
 
-    const dupKey = `${caseId}|${phase}|${item.id}`;
+    const isPainPresent = item.link === 'PAIN' && state === 'PRESENT';
+    const dupKey = isPainPresent
+      ? `${caseId}|${phase}|PAIN|${sites[0] ?? ''}`
+      : `${caseId}|${phase}|${item.id}`;
     const prior = seen.get(dupKey);
     if (prior !== undefined) {
       err(
-        '症狀／體徵',
-        `同一病例、同一階段已有這個項目的設定（${prior}）；多處同類症狀請用「部位」多選，或另選目錄內的項目`,
+        isPainPresent ? '部位' : '症狀／體徵',
+        isPainPresent
+          ? `同一病例、同一階段的同一部位已有疼痛項目（${prior}）；每個部位只可有一個疼痛分數`
+          : `同一病例、同一階段已有這個項目的設定（${prior}）；多處同類症狀請用「部位」多選，或另選目錄內的項目`,
       );
       continue;
     }
@@ -593,7 +638,6 @@ function planSettings(
       sites,
       laterality,
       durationHours,
-      isPrimaryPain,
       reviewStatus: mapReview(str(row, '審核狀態')),
       note: str(row, '補充文字（不作對應依據）'),
       source: str(row, '來源'),
@@ -633,60 +677,70 @@ function planPhases(
       };
 
       const painRows = here.filter((s) => byId.get(s.signId)?.link === 'PAIN');
-      const primary = painRows.filter((s) => s.isPrimaryPain);
+      const painItems: PainItem[] = painRows
+        .filter((s) => s.state === 'PRESENT' && s.severity !== null && s.sites[0] !== undefined)
+        .map((s) => ({
+          settingPageId: s.pageId,
+          signId: s.signId,
+          area: s.sites[0] ?? '',
+          score: s.severity ?? 0,
+          quality: s.quality,
+          laterality: s.laterality,
+          durationHours: s.durationHours,
+        }));
+      const painAbsent = painRows.some((s) => s.state === 'ABSENT');
+      if (painAbsent && painItems.length > 0) {
+        report('error', '狀態', '同一階段同時有「沒有疼痛」及有分數的疼痛項目，請只保留其中一種');
+      }
+
       let pain: number | null = null;
       let painSource: PainSource = 'NONE';
-      if (primary.length > 1) {
-        report(
-          'error',
-          '作為主要疼痛（遊戲疼痛分數）',
-          '同一階段只可有一個主要疼痛，否則遊戲會有兩個疼痛數字',
-        );
-      } else if (primary.length === 1 && primary[0] !== undefined) {
-        const row = primary[0];
-        if (row.state === 'UNKNOWN') {
-          if (phasePain !== null) {
-            pain = phasePain;
-            painSource = 'PHASE_PAIN_FIELD';
-            report('warning', painField, '主要疼痛為未知／未評估，遊戲沿用階段疼痛欄的數值');
-          }
-        } else {
-          const structured = row.severity;
-          if (structured === null) {
-            report('error', '程度', '主要疼痛狀態為「有」但沒有填程度');
-          } else if (phasePain !== null && phasePain !== structured) {
-            report(
-              'error',
-              painField,
-              `階段疼痛欄 ${String(phasePain)} 與主要疼痛程度 ${String(structured)} 不一致；遊戲只應有一個疼痛數字，請改為相同`,
-            );
-          } else {
-            pain = structured;
-            painSource = 'PRIMARY_PAIN_ROW';
-            if (phasePain === null) {
-              report(
-                'warning',
-                painField,
-                `階段疼痛欄空白；轉換時採用主要疼痛程度 ${String(structured)}，建議同步填寫`,
-              );
-            }
-          }
-        }
-      } else {
+      if (painItems.length >= 2) {
         if (phasePain !== null) {
           pain = phasePain;
           painSource = 'PHASE_PAIN_FIELD';
         }
-        const scored = painRows.filter((s) => s.state === 'PRESENT' && s.severity !== null);
-        if (scored.length > 0) {
+        report(
+          'warning',
+          '程度',
+          `有 ${String(painItems.length)} 個疼痛項目；遊戲只有一個疼痛分數，彙總規則尚未決定（待 Eric 確認），目前只讀階段疼痛欄，各部位分數只儲存`,
+        );
+      } else if (painItems.length === 1 && painItems[0] !== undefined) {
+        const only = painItems[0].score;
+        if (phasePain !== null && phasePain !== only) {
           report(
-            'warning',
-            '作為主要疼痛（遊戲疼痛分數）',
-            scored.length === 1
-              ? '有疼痛程度設定但未指定主要疼痛；遊戲仍只使用階段疼痛欄，該程度只儲存'
-              : '多處疼痛但未指定主要疼痛；遊戲只使用階段疼痛欄，其他部位只儲存、不影響遊戲',
+            'error',
+            painField,
+            `階段疼痛欄 ${String(phasePain)} 與唯一疼痛項目 ${String(only)} 不一致；只有一個疼痛項目時兩者必須相同`,
           );
+        } else {
+          pain = only;
+          painSource = phasePain === null ? 'SINGLE_PAIN_ITEM' : 'PHASE_PAIN_FIELD';
+          if (phasePain === null) {
+            report(
+              'warning',
+              painField,
+              `階段疼痛欄空白；只有一個疼痛項目，轉換時採用其分數 ${String(only)}`,
+            );
+          }
         }
+      } else if (painAbsent) {
+        if (phasePain !== null && phasePain !== 0) {
+          report('error', painField, `已標示「沒有疼痛」但階段疼痛欄為 ${String(phasePain)}`);
+        } else {
+          pain = 0;
+          painSource = 'ABSENT_ROW';
+        }
+      } else if (phasePain !== null) {
+        pain = phasePain;
+        painSource = 'PHASE_PAIN_FIELD';
+      }
+
+      const explicitUnknown: MechanismLink[] = [];
+      for (const link of ['PAIN', 'AGITATION', 'NAUSEA'] as const) {
+        const linked = here.filter((s) => byId.get(s.signId)?.link === link);
+        const hasValue = linked.some((s) => s.state !== 'UNKNOWN');
+        if (!hasValue && linked.some((s) => s.state === 'UNKNOWN')) explicitUnknown.push(link);
       }
 
       const mechanism = (link: 'AGITATION' | 'NAUSEA'): number | null => {
@@ -725,6 +779,10 @@ function planPhases(
         phase: phase.id,
         gameValues: { pain, agitation: mechanism('AGITATION'), nausea: mechanism('NAUSEA') },
         painSource,
+        painItems,
+        painAbsent,
+        explicitUnknown,
+        painAggregation: painItems.length >= 2 ? 'UNDECIDED' : 'NOT_NEEDED',
         hintText,
         legacySymptoms,
         legacyOnly,
