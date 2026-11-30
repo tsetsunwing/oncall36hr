@@ -1,6 +1,143 @@
+import { WARD_CODES, isWardCode } from '../wards';
 import { createBlankCasePack } from './blankPack';
+import {
+  VENTURI_OPTIONS,
+  catalogIdForLegacyResultId,
+  investigationByCatalogId,
+  normalizeFluidSolutionRef,
+  normalizeHumidificationId,
+  normalizeOxygenTargetId,
+} from './creatorLibrary';
 import { joinPipe, parseCsvRecords, splitPipe, toCsv } from './csvText';
 import { CASE_PACK_VERSION, type CasePack, type CasePackAbxRegimen } from './types';
+
+const VALID_CODE_STATUS = new Set(['FULL', 'DNR']);
+const VALID_COMPLEXITY = new Set(['SIMPLE', 'COMPLEX', 'SCENARIO']);
+const VALID_DIFFICULTY = new Set(['BASIC', 'INTERMEDIATE', 'ADVANCED']);
+const VALID_VENTURI_IDS = new Set(VENTURI_OPTIONS.map((v) => v.id));
+const DEFAULT_ADULT_AGE_MIN = 18;
+const DEFAULT_ADULT_AGE_MAX = 90;
+
+function validateCodeStatus(raw: string, sourceLabel: string): 'FULL' | 'DNR' {
+  const val = raw.trim();
+  if (!VALID_CODE_STATUS.has(val)) {
+    throw new Error(
+      `${sourceLabel}：無效 code_status「${val || '(空)'}」，只允許 FULL 或 DNR（已移除 LIMITED/DNACPR）`,
+    );
+  }
+  return val as 'FULL' | 'DNR';
+}
+
+function validateComplexity(raw: string, sourceLabel: string): 'SIMPLE' | 'COMPLEX' | 'SCENARIO' {
+  const val = raw.trim();
+  if (!VALID_COMPLEXITY.has(val)) {
+    throw new Error(
+      `${sourceLabel}：無效 complexity「${val || '(空)'}」，只允許 SIMPLE / COMPLEX / SCENARIO`,
+    );
+  }
+  return val as 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
+}
+
+function validateDifficulty(
+  raw: string | undefined,
+  sourceLabel: string,
+): 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | undefined {
+  if (raw == null || raw.trim() === '') return undefined;
+  const val = raw.trim();
+  if (!VALID_DIFFICULTY.has(val)) {
+    throw new Error(
+      `${sourceLabel}：無效 difficulty「${val}」，只允許 BASIC / INTERMEDIATE / ADVANCED`,
+    );
+  }
+  return val as 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
+}
+
+function validateWard(raw: string, sourceLabel: string): string {
+  const val = raw.trim();
+  if (!isWardCode(val)) {
+    throw new Error(
+      `${sourceLabel}：無效病房代碼「${val || '(空)'}」，必須為 wards.ts 定義之病房（例：${WARD_CODES.slice(0, 6).join(', ')}...）`,
+    );
+  }
+  return val;
+}
+
+function validateDemographicConstraints(
+  rawAgeMin: unknown,
+  rawAgeMax: unknown,
+  rawSex: unknown,
+  sourceLabel: string,
+): { ageMin?: number; ageMax?: number; sexConstraint?: 'M' | 'F' } {
+  const parseAgeBound = (val: unknown, field: string): number | undefined => {
+    if (val === undefined || val === null || val === '') return undefined;
+    const rawStr = typeof val === 'number' || typeof val === 'string' ? String(val).trim() : '';
+    const n = typeof val === 'number' ? val : rawStr === '' ? Number.NaN : Number(rawStr);
+    if (!Number.isInteger(n) || n < 0 || n > 120) {
+      const display = typeof val === 'number' || typeof val === 'string' ? String(val) : typeof val;
+      throw new Error(`${sourceLabel}：${field} 必須為 0 至 120 之間的整數，收到「${display}」`);
+    }
+    return n;
+  };
+  const ageMin = parseAgeBound(rawAgeMin, 'age_min');
+  const ageMax = parseAgeBound(rawAgeMax, 'age_max');
+  if (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax) {
+    throw new Error(`${sourceLabel}：age_min（${ageMin}）不可大於 age_max（${ageMax}）`);
+  }
+  const effMin = Math.max(DEFAULT_ADULT_AGE_MIN, ageMin ?? DEFAULT_ADULT_AGE_MIN);
+  const effMax = Math.min(DEFAULT_ADULT_AGE_MAX, ageMax ?? DEFAULT_ADULT_AGE_MAX);
+  if (effMin > effMax) {
+    throw new Error(
+      `${sourceLabel}：年齡限制 [${ageMin ?? '-'}, ${ageMax ?? '-'}] 與預設成年病人範圍 [${DEFAULT_ADULT_AGE_MIN}, ${DEFAULT_ADULT_AGE_MAX}] 無交集`,
+    );
+  }
+  let sexConstraint: 'M' | 'F' | undefined;
+  if (rawSex !== undefined && rawSex !== null) {
+    const s = typeof rawSex === 'string' ? rawSex.trim() : '';
+    if (s !== '' && s !== 'M' && s !== 'F') {
+      throw new Error(`${sourceLabel}：sex_constraint 只允許 M 或 F，收到「${s}」`);
+    }
+    if (typeof rawSex !== 'string') {
+      throw new Error(`${sourceLabel}：sex_constraint 只允許 M 或 F`);
+    }
+    if (s === 'M' || s === 'F') sexConstraint = s;
+  }
+  return {
+    ...(ageMin !== undefined ? { ageMin } : {}),
+    ...(ageMax !== undefined ? { ageMax } : {}),
+    ...(sexConstraint !== undefined ? { sexConstraint } : {}),
+  };
+}
+
+function resolveLabRef(rawRef: string, sourceLabel: string): { testRef: string; resultId: string } {
+  const trimmed = rawRef.trim();
+  const direct = investigationByCatalogId(trimmed);
+  if (direct) return { testRef: direct.catalogId, resultId: direct.resultId };
+  const migrated = catalogIdForLegacyResultId(trimmed);
+  if (migrated) {
+    const meta = investigationByCatalogId(migrated);
+    if (meta) return { testRef: meta.catalogId, resultId: meta.resultId };
+  }
+  throw new Error(
+    `${sourceLabel}：未知檢驗項目「${trimmed || '(空)'}」（須為 order-catalog.json 內有效檢查 ID）`,
+  );
+}
+
+function resolveRadiologyRef(
+  rawRef: string,
+  sourceLabel: string,
+): { studyRef: string; resultId: string } {
+  const trimmed = rawRef.trim();
+  const direct = investigationByCatalogId(trimmed);
+  if (direct) return { studyRef: direct.catalogId, resultId: direct.resultId };
+  const migrated = catalogIdForLegacyResultId(trimmed);
+  if (migrated) {
+    const meta = investigationByCatalogId(migrated);
+    if (meta) return { studyRef: meta.catalogId, resultId: meta.resultId };
+  }
+  throw new Error(
+    `${sourceLabel}：未知影像檢查「${trimmed || '(空)'}」（須為 order-catalog.json 內有效檢查 ID）`,
+  );
+}
 
 export const CASE_PACK_CSV_FILES = [
   'case-pack-meta.csv',
@@ -56,6 +193,10 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
       'past_history',
       'review_status',
       'note',
+      'age_min',
+      'age_max',
+      'sex_constraint',
+      'difficulty',
     ],
     [
       [
@@ -73,6 +214,10 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
         joinPipe(pack.patient.pastHistory),
         pack.reviewStatus,
         pack.notesForMerge ?? '',
+        pack.patient.ageMin == null ? '' : String(pack.patient.ageMin),
+        pack.patient.ageMax == null ? '' : String(pack.patient.ageMax),
+        pack.patient.sexConstraint ?? '',
+        pack.patient.difficulty ?? '',
       ],
     ],
   );
@@ -209,7 +354,7 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
     ],
     pack.treatment.fluids.map((f) => [
       id,
-      f.solutionRef,
+      normalizeFluidSolutionRef(f.solutionRef),
       f.route,
       String(f.volumeMl),
       f.frequencyOrBolus,
@@ -343,13 +488,16 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
     });
 
   const labs = parseCsvRecords(files['case-pack-labs.csv'] ?? '')
-    .filter((r) => cell(r, 'case_id') === caseId)
-    .map((r) => {
+    .map((r, idx) => ({ r, line: idx + 2 }))
+    .filter(({ r }) => cell(r, 'case_id') === caseId)
+    .map(({ r, line }) => {
+      const resolved = resolveLabRef(cell(r, 'test_ref'), `case-pack-labs.csv 第 ${line} 行`);
       const bandId = optString(cell(r, 'band_id'));
       const value = num(cell(r, 'value'));
       const unit = optString(cell(r, 'unit'));
       return {
-        testRef: cell(r, 'test_ref'),
+        testRef: resolved.testRef,
+        resultId: resolved.resultId,
         required: cell(r, 'required') === 'true',
         stateKey: cell(r, 'state_key'),
         analyte: cell(r, 'analyte'),
@@ -360,27 +508,49 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
     });
 
   const radiology = parseCsvRecords(files['case-pack-radiology.csv'] ?? '')
-    .filter((r) => cell(r, 'case_id') === caseId)
-    .map((r) => ({
-      studyRef: cell(r, 'study_ref'),
-      required: cell(r, 'required') === 'true',
-      stateKey: cell(r, 'state_key'),
-      textReport: cell(r, 'text_report'),
-    }));
+    .map((r, idx) => ({ r, line: idx + 2 }))
+    .filter(({ r }) => cell(r, 'case_id') === caseId)
+    .map(({ r, line }) => {
+      const resolved = resolveRadiologyRef(
+        cell(r, 'study_ref'),
+        `case-pack-radiology.csv 第 ${line} 行`,
+      );
+      return {
+        studyRef: resolved.studyRef,
+        resultId: resolved.resultId,
+        required: cell(r, 'required') === 'true',
+        stateKey: cell(r, 'state_key'),
+        textReport: cell(r, 'text_report'),
+      };
+    });
 
-  const oxRow = parseCsvRecords(files['case-pack-oxygen.csv'] ?? '').find(
-    (r) => cell(r, 'case_id') === caseId,
-  );
-  const oxygen = oxRow
+  const oxEntry = parseCsvRecords(files['case-pack-oxygen.csv'] ?? '')
+    .map((r, idx) => ({ r, line: idx + 2 }))
+    .find(({ r }) => cell(r, 'case_id') === caseId);
+  const oxygen = oxEntry
     ? (() => {
+        const { r: oxRow, line } = oxEntry;
+        const oxSrc = `case-pack-oxygen.csv 第 ${line} 行`;
         const flowLmin = num(cell(oxRow, 'flow_l_min'));
         const fio2Pct = num(cell(oxRow, 'fio2_pct'));
         const venturiOptionId = optString(cell(oxRow, 'venturi_option_id'));
+        if (venturiOptionId && !VALID_VENTURI_IDS.has(venturiOptionId)) {
+          throw new Error(`${oxSrc}：無效 venturi_option_id「${venturiOptionId}」`);
+        }
         const peepCmh2o = num(cell(oxRow, 'peep_cmh2o'));
-        const humidificationId = optString(cell(oxRow, 'humidification_id'));
+        const rawTarget = cell(oxRow, 'spo2_target_id');
+        const spo2TargetId = normalizeOxygenTargetId(rawTarget);
+        if (!spo2TargetId) {
+          throw new Error(`${oxSrc}：無效 spo2_target_id「${rawTarget || '(空)'}」`);
+        }
+        const rawHumid = optString(cell(oxRow, 'humidification_id'));
+        const humidificationId = rawHumid ? normalizeHumidificationId(rawHumid) : undefined;
+        if (rawHumid && !humidificationId) {
+          throw new Error(`${oxSrc}：無效 humidification_id「${rawHumid}」`);
+        }
         return {
           deviceId: cell(oxRow, 'device_id'),
-          spo2TargetId: cell(oxRow, 'spo2_target_id'),
+          spo2TargetId,
           attainmentKey: cell(oxRow, 'attainment_key', 'oxygen_complete'),
           ...(flowLmin !== null ? { flowLmin } : {}),
           ...(fio2Pct !== null ? { fio2Pct } : {}),
@@ -394,7 +564,7 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
   const fluids = parseCsvRecords(files['case-pack-fluids.csv'] ?? '')
     .filter((r) => cell(r, 'case_id') === caseId)
     .map((r) => ({
-      solutionRef: cell(r, 'solution_ref'),
+      solutionRef: normalizeFluidSolutionRef(cell(r, 'solution_ref')),
       route: cell(r, 'route'),
       volumeMl: num(cell(r, 'volume_ml')) ?? 0,
       frequencyOrBolus: cell(r, 'frequency_or_bolus'),
@@ -451,13 +621,24 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
       hintChips: splitPipe(cell(r, 'hint_chips')),
     }));
 
+  const metaSource = 'case-pack-meta.csv 第 2 行';
+  const wardCode = validateWard(cell(meta, 'ward_code'), metaSource);
+  const codeStatus = validateCodeStatus(cell(meta, 'code_status'), metaSource);
+  const complexity = validateComplexity(cell(meta, 'complexity'), metaSource);
+  const difficulty = validateDifficulty(meta.difficulty, metaSource);
+  const demoConstraints = validateDemographicConstraints(
+    meta.age_min,
+    meta.age_max,
+    meta.sex_constraint,
+    metaSource,
+  );
   const notesForMerge = cell(meta, 'note');
 
   return {
     packVersion: CASE_PACK_VERSION,
     reviewStatus: cell(meta, 'review_status', 'DRAFT'),
     caseId,
-    wardCode: cell(meta, 'ward_code', 'MED'),
+    wardCode,
     diagnosis: {
       id: cell(meta, 'diagnosis_id'),
       nameZh: cell(meta, 'name_zh'),
@@ -465,8 +646,10 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
       searchTerms: splitPipe(cell(meta, 'search_terms')),
     },
     patient: {
-      codeStatus: cell(meta, 'code_status', 'FULL'),
-      complexity: cell(meta, 'complexity', 'STANDARD'),
+      codeStatus,
+      complexity,
+      ...(difficulty ? { difficulty } : {}),
+      ...demoConstraints,
       complaint: cell(meta, 'complaint'),
       allergies: splitPipe(cell(meta, 'allergies')),
       symptomsInitial: splitPipe(cell(meta, 'symptoms_initial')),
@@ -505,34 +688,145 @@ function stripLegacyDemographics(
   return copy as unknown as CasePack['patient'];
 }
 
+function strField(obj: Record<string, unknown>, key: string): string {
+  const val = obj[key];
+  return typeof val === 'string' ? val : '';
+}
+
 export function casePackFromJson(text: string): CasePack {
   const raw: unknown = JSON.parse(text);
   if (typeof raw !== 'object' || raw === null) {
     throw new Error('不支援嘅 packVersion：missing');
   }
-  const { packVersion, patient, ...rest } = raw as {
-    packVersion?: unknown;
-    patient?: CasePack['patient'];
-  } & Omit<CasePack, 'packVersion' | 'patient'>;
+  const record = raw as Record<string, unknown>;
+  const packVersion = record.packVersion;
   if (typeof packVersion !== 'number' || packVersion !== CASE_PACK_VERSION) {
     throw new Error(
       `不支援嘅 packVersion：${typeof packVersion === 'number' || typeof packVersion === 'string' ? String(packVersion) : 'missing'}`,
     );
   }
+  const typed = raw as CasePack;
+  const caseIdStr = typeof record.caseId === 'string' ? record.caseId : 'unknown';
+  const srcLabel = `JSON (${caseIdStr})`;
+  const wardCode = validateWard(strField(record, 'wardCode'), srcLabel);
+  const rawPatient =
+    typeof record.patient === 'object' && record.patient !== null
+      ? (record.patient as Record<string, unknown>)
+      : undefined;
+  const cleanedPatient = stripLegacyDemographics(rawPatient as CasePack['patient'] | undefined);
+  const codeStatus = validateCodeStatus(
+    rawPatient ? strField(rawPatient, 'codeStatus') : '',
+    srcLabel,
+  );
+  const complexity = validateComplexity(
+    rawPatient ? strField(rawPatient, 'complexity') : '',
+    srcLabel,
+  );
+  const rawDiff = rawPatient?.difficulty;
+  const difficulty = validateDifficulty(
+    typeof rawDiff === 'string' ? rawDiff : undefined,
+    srcLabel,
+  );
+  const demoConstraints = validateDemographicConstraints(
+    rawPatient?.ageMin,
+    rawPatient?.ageMax,
+    rawPatient?.sexConstraint,
+    srcLabel,
+  );
+
+  const rawLabs = Array.isArray(record.labs) ? (record.labs as CasePack['labs']) : [];
+  const labs = rawLabs.map((l, idx) => {
+    const lRec = l as unknown as Record<string, unknown>;
+    const resolved = resolveLabRef(strField(lRec, 'testRef'), `${srcLabel} labs[${idx}]`);
+    return {
+      ...l,
+      testRef: resolved.testRef,
+      resultId: resolved.resultId,
+    };
+  });
+
+  const rawRad = Array.isArray(record.radiology) ? (record.radiology as CasePack['radiology']) : [];
+  const radiology = rawRad.map((r, idx) => {
+    const rRec = r as unknown as Record<string, unknown>;
+    const resolved = resolveRadiologyRef(
+      strField(rRec, 'studyRef'),
+      `${srcLabel} radiology[${idx}]`,
+    );
+    return {
+      ...r,
+      studyRef: resolved.studyRef,
+      resultId: resolved.resultId,
+    };
+  });
+
+  const rawTreatment =
+    typeof record.treatment === 'object' && record.treatment !== null
+      ? (record.treatment as Record<string, unknown>)
+      : undefined;
+  const rawOx =
+    rawTreatment && typeof rawTreatment.oxygen === 'object' && rawTreatment.oxygen !== null
+      ? (rawTreatment.oxygen as Record<string, unknown>)
+      : undefined;
+  const spo2TargetRaw = rawOx ? strField(rawOx, 'spo2TargetId') : '';
+  const spo2TargetId = rawOx ? normalizeOxygenTargetId(spo2TargetRaw) : null;
+  if (rawOx && !spo2TargetId) {
+    throw new Error(`${srcLabel}：無效 spo2TargetId「${spo2TargetRaw}」`);
+  }
+  const humidRaw = rawOx ? strField(rawOx, 'humidificationId') : '';
+  const humidificationId = humidRaw !== '' ? normalizeHumidificationId(humidRaw) : undefined;
+  if (humidRaw !== '' && !humidificationId) {
+    throw new Error(`${srcLabel}：無效 humidificationId「${humidRaw}」`);
+  }
+  const venturiRaw = rawOx ? strField(rawOx, 'venturiOptionId') : '';
+  if (venturiRaw !== '' && !VALID_VENTURI_IDS.has(venturiRaw)) {
+    throw new Error(`${srcLabel}：無效 venturiOptionId「${venturiRaw}」`);
+  }
+
+  const rawFluids =
+    rawTreatment && Array.isArray(rawTreatment.fluids)
+      ? (rawTreatment.fluids as CasePack['treatment']['fluids'])
+      : [];
+  const fluids = rawFluids.map((f) => {
+    const fRec = f as unknown as Record<string, unknown>;
+    return {
+      ...f,
+      solutionRef: normalizeFluidSolutionRef(strField(fRec, 'solutionRef')),
+    };
+  });
+
+  const fallbackOxygen = createBlankCasePack(caseIdStr).treatment.oxygen;
+  const normalizedOxygen: CasePack['treatment']['oxygen'] =
+    rawOx && spo2TargetId
+      ? {
+          ...typed.treatment.oxygen,
+          spo2TargetId,
+          ...(humidificationId ? { humidificationId } : {}),
+        }
+      : fallbackOxygen;
+
   // Schema 強制：姓名唔綁 case；舊檔若唔符就覆寫。
   return {
-    ...rest,
+    ...typed,
     packVersion: CASE_PACK_VERSION,
+    wardCode,
+    labs,
+    radiology,
+    treatment: {
+      ...typed.treatment,
+      oxygen: normalizedOxygen,
+      fluids,
+    },
     patient: {
-      ...(stripLegacyDemographics(patient) ?? {
-        codeStatus: 'FULL',
-        complexity: 'STANDARD',
+      ...(cleanedPatient ?? {
         complaint: '',
         allergies: [],
         symptomsInitial: [],
         pastHistory: [],
-        bindPatientName: false,
       }),
+      codeStatus,
+      complexity,
+      ...(difficulty ? { difficulty } : {}),
+      ...demoConstraints,
       bindPatientName: false,
     },
   };

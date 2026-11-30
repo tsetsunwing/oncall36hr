@@ -1,5 +1,58 @@
 import { z } from 'zod';
 import { gateRecordSchema } from '../gate/gateTypes';
+import { OXYGEN_HUMIDIFICATION_IDS, OXYGEN_SPO2_TARGET_IDS } from './oxygen';
+
+export const oxygenOrderMetaSchema = z
+  .object({
+    deviceId: z.string().min(1),
+    spo2TargetId: z.enum(OXYGEN_SPO2_TARGET_IDS),
+    spo2TargetRange: z
+      .object({
+        low: z.number().min(0).max(100),
+        high: z.number().min(0).max(100),
+        exclusiveMin: z.boolean().optional(),
+      })
+      .strict(),
+    humidificationId: z.enum(OXYGEN_HUMIDIFICATION_IDS),
+    venturiFio2Pct: z.number().min(21).max(100).optional(),
+  })
+  .strict();
+
+export const SAMPLE_LAB_SOURCES = ['CASE_STATE', 'CASE_GENERAL', 'SHARED'] as const;
+export const SAMPLE_TEXT_SOURCES = [
+  'CASE_STATE',
+  'CASE_GENERAL',
+  'SHARED_DIAGNOSIS',
+  'SHARED_DEFAULT',
+] as const;
+
+/**
+ * 採樣／拍攝完成當刻凍結的結果內容。報告出來時只讀這份快照，
+ * 不再讀病人當時的狀態或治療修飾值，所以採樣後才做的治療只影響之後的樣本。
+ */
+export const sampleSnapshotSchema = z
+  .object({
+    sampledAt: z.number().int().min(0),
+    state: z.string().min(1),
+    /** 化驗項目 id → 已套用治療修飾值的數值。沒有可用數值的項目不在此列（報告顯示資料不足）。 */
+    labs: z.record(
+      z.string().min(1),
+      z.object({ value: z.number(), source: z.enum(SAMPLE_LAB_SOURCES) }).strict(),
+    ),
+    /** 報告文字範本（未解析 token）。null＝沒有可用報告。 */
+    text: z
+      .object({
+        source: z.enum(SAMPLE_TEXT_SOURCES),
+        template: z.string().min(1),
+        abnormal: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    tokens: z.record(z.string(), z.string()),
+  })
+  .strict();
+
+export type SampleSnapshot = z.infer<typeof sampleSnapshotSchema>;
 
 export const ORDER_STATUSES = [
   'PENDING_PARSE',
@@ -63,6 +116,8 @@ export const orderSchema = z
         summary: z.string().min(1).optional(),
         /** 外科引流位置，由玩家填寫。舊存檔沒有。 */
         site: z.string().min(1).optional(),
+        /** 結構化氧氣醫囑（設定目標、加濕、裝置）。舊存檔沒有此欄，靠 migration/相容層處理。 */
+        oxygen: oxygenOrderMetaSchema.optional(),
       })
       .strict(),
     /**
@@ -78,6 +133,8 @@ export const orderSchema = z
       })
       .strict()
       .optional(),
+    /** ACTIVE 覆寫藥物嘅 sets_flags；完成醫囑時寫入病人狀態機。舊存檔冇呢欄。 */
+    effectFlags: z.array(z.string().min(1)).optional(),
     /** Explicit nurse administration history; omitted for legacy orders. */
     administrations: z
       .array(
@@ -129,6 +186,8 @@ export const orderSchema = z
     resultStatus: z.enum(['PENDING', 'REPORTED']).nullable(),
     /** 採樣當刻嘅 case FSM 狀態：報告內容按呢個狀態查 T7（報告出嚟時病情可能已變） */
     sampledState: z.string().nullable(),
+    /** 採樣完成時寫入；報告只讀這份快照。尚未採樣為 undefined。 */
+    sampleSnapshot: sampleSnapshotSchema.optional(),
     gate: gateRecordSchema.nullable(),
   })
   .strict();

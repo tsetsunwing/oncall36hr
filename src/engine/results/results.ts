@@ -3,12 +3,13 @@
  * 報告內容由 T7 按「採樣當刻」嘅 case 狀態查表產生，AI 只負責護士口頭通知（唔寫數值）。
  */
 import { z } from 'zod';
-import { labValueAt, pickByDiagnosisAndState, readingForReport } from '../case/labs';
+import { pickByDiagnosisAndState } from '../case/labs';
+import { captureSample, INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from './sample';
 
-export { pickByDiagnosisAndState };
-import { patientTokens, queueDialogue, vitalTokens, type Beat } from '../chat/dialogue';
+export { pickByDiagnosisAndState, INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT };
+import { patientTokens, queueDialogue, type Beat } from '../chat/dialogue';
 import { renderTemplate } from '../chat/tokens';
-import type { Patient, PatientReport } from '../case/patient';
+import type { PatientReport } from '../case/patient';
 import type { OrderCatalogRow, ResultItemRow, ResultRow } from '../case/tables';
 import { enqueue } from '../core/eventQueue';
 import type { Reduction } from '../core/events';
@@ -31,7 +32,18 @@ export function scheduleResultReport(
   const order = state.orders[orderId];
   const result = ctx.tables.results.find((r) => r.id === row.resultId);
   if (!order || !result) return state;
-  const marked: Order = { ...order, resultStatus: 'PENDING', sampledState };
+  const patient = state.patients[order.patientId];
+  if (!patient) return state;
+  const sampleSnapshot = captureSample(
+    patient,
+    result,
+    sampledState,
+    state.clock.t,
+    state.seed,
+    order.id,
+    ctx.tables,
+  );
+  const marked: Order = { ...order, resultStatus: 'PENDING', sampledState, sampleSnapshot };
   return {
     ...state,
     orders: { ...state.orders, [orderId]: marked },
@@ -53,74 +65,43 @@ function flagOf(value: number, item: ResultItemRow): 'H' | 'L' | null {
   return null;
 }
 
-/**
- * 病人身上有儲存值就用儲存值（加一個睇不出走勢嘅小變動）；
- * 舊存檔或者未建立基準嘅項目，就照舊按診斷／狀態查表。
- */
-function labValueOf(
-  item: ResultItemRow,
-  patient: Patient,
-  order: Order,
-  state: string,
-  seed: string,
-  t: number,
-): number | undefined {
-  const reading = patient.visible.labs[item.id];
-  if (!reading) {
-    return pickByDiagnosisAndState(
-      item.byDiagnosis,
-      patient.hidden.diagnosisIds,
-      item.byState,
-      state,
-    );
-  }
-  const adjusted = labValueAt(
-    reading,
-    patient.hidden.labModifiers,
-    item.id,
-    item.decimals,
-    t,
-    patient.hidden.fsm.flags,
-  );
-  if (adjusted === undefined) return undefined;
-  return readingForReport(
-    { value: adjusted, at: reading.at },
-    item.decimals,
-    `${seed}|${patient.id}|${item.id}|${order.id}`,
-  );
-}
-
+/** 報告只讀採樣快照，不讀病人現時狀態；缺少快照一律當作資料不足。 */
 export function buildReport(
   order: Order,
   result: ResultRow,
-  patient: Patient,
   label: string,
-  ctx: EngineContext,
   t: number,
-  seed = '',
 ): PatientReport {
+  const snapshot = order.sampleSnapshot;
   const base = {
     id: `rep:${order.id}`,
     orderId: order.id,
     resultId: result.id,
     label,
     reportedAt: t,
+    sampledAt: snapshot?.sampledAt ?? t,
     reviewStatus: result.reviewStatus,
   };
-  const state = order.sampledState ?? patient.hidden.fsm.state;
-  const diagnosisIds = patient.hidden.diagnosisIds;
   if (result.kind === 'PANEL') {
-    const items = result.items.flatMap((item) => {
-      const value = labValueOf(item, patient, order, state, seed, t);
-      if (value === undefined) return [];
-      return [
-        {
+    const items = result.items.map((item) => {
+      const refText = `${formatNumber(item.ref.low, item.decimals)}–${formatNumber(item.ref.high, item.decimals)}`;
+      const lab = snapshot?.labs[item.id];
+      if (!lab) {
+        return {
           label: item.label,
-          valueText: `${formatNumber(value, item.decimals)}${item.unit ? ` ${item.unit}` : ''}`,
-          refText: `${formatNumber(item.ref.low, item.decimals)}–${formatNumber(item.ref.high, item.decimals)}`,
-          flag: flagOf(value, item),
-        },
-      ];
+          valueText: INSUFFICIENT_DATA_TEXT,
+          refText,
+          flag: null,
+          basis: 'INSUFFICIENT' as const,
+        };
+      }
+      return {
+        label: item.label,
+        valueText: `${formatNumber(lab.value, item.decimals)}${item.unit ? ` ${item.unit}` : ''}`,
+        refText,
+        flag: flagOf(lab.value, item),
+        basis: lab.source === 'SHARED' ? ('SHARED' as const) : ('CASE' as const),
+      };
     });
     return {
       ...base,
@@ -128,21 +109,17 @@ export function buildReport(
       abnormal: items.some((i) => i.flag !== null),
       items,
       text: null,
+      source: null,
     };
   }
-  const entry = pickByDiagnosisAndState(
-    result.textByDiagnosis,
-    diagnosisIds,
-    result.textByState,
-    state,
-  );
-  const tokens = { ...vitalTokens(patient, ctx.tables), ...patientTokens(patient) };
+  const entry = snapshot?.text;
   return {
     ...base,
     kind: 'REPORT',
     abnormal: entry?.abnormal ?? false,
     items: [],
-    text: renderTemplate(entry?.text ?? '', tokens),
+    text: entry ? renderTemplate(entry.template, snapshot.tokens) : NO_REPORT_TEXT,
+    source: entry?.source ?? 'NONE',
   };
 }
 
@@ -179,7 +156,7 @@ export function handleResultReport(
   if (!patient || !row || !result) return { state, effects: [] };
 
   const label = composeOrderLabel(row, order);
-  const report = buildReport(order, result, patient, label, ctx, state.clock.t, state.seed);
+  const report = buildReport(order, result, label, state.clock.t);
   let next: GameState = {
     ...state,
     orders: { ...state.orders, [order.id]: { ...order, resultStatus: 'REPORTED' } },

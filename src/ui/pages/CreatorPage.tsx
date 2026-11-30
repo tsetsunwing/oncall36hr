@@ -28,11 +28,15 @@ import {
   OXYGEN_TARGETS,
   RADIOLOGY_OPTIONS,
   RHYTHM_OPTIONS,
+  SCENARIO_DIFFICULTY_OPTIONS,
+  SEX_CONSTRAINT_OPTIONS,
   STATE_PRESETS,
   SYMPTOM_CHIPS,
   VENTURI_OPTIONS,
   WARD_OPTIONS,
+  analytesForInvestigation,
   bandsFor,
+  resolveResultIdForInvestigation,
   targetHintFor,
 } from '@/content/casePack/creatorLibrary';
 import type {
@@ -165,12 +169,23 @@ export function CreatorPage() {
     if (!pack.diagnosis.id) list.push('未選／未填診斷');
     if (!pack.diagnosis.nameZh) list.push('未填中文病名');
     if (!pack.patient.complaint) list.push('未填主訴');
+    if (
+      pack.patient.ageMin != null &&
+      pack.patient.ageMax != null &&
+      pack.patient.ageMin > pack.patient.ageMax
+    ) {
+      list.push('年齡下限大於年齡上限');
+    } else if (Math.max(18, pack.patient.ageMin ?? 18) > Math.min(90, pack.patient.ageMax ?? 90)) {
+      list.push('年齡限制與成人範圍（18–90）交集為空');
+    }
     if (pack.course.states.some((s) => !s.vitals.spo2.bandId)) list.push('有階段未選 SpO2 band');
     if (!pack.radiology.some((r) => r.textReport.trim())) list.push('未填影像報告');
     if (!pack.treatment.oxygen.deviceId) list.push('未選給氧裝置');
     if (pack.treatment.antibiotics.regimens.length === 0) list.push('未設抗生素方案');
     return list;
   }, [pack]);
+
+  const selectedWard = WARD_OPTIONS.find((w) => w.id === pack.wardCode);
 
   const activeState =
     pack.course.states.find((s) => s.key === editingStateKey) ?? pack.course.states[0];
@@ -409,20 +424,103 @@ export function CreatorPage() {
                   value={pack.patient.codeStatus}
                   options={CODE_STATUS_OPTIONS}
                   allowEmpty={false}
-                  onChange={(codeStatus) =>
-                    updatePack({ ...pack, patient: { ...pack.patient, codeStatus } })
-                  }
+                  onChange={(codeStatus) => {
+                    if (codeStatus !== 'FULL' && codeStatus !== 'DNR') return;
+                    updatePack({ ...pack, patient: { ...pack.patient, codeStatus } });
+                  }}
                 />
                 <SelectField
-                  label="複雜度"
+                  label="複雜度（系統結構）"
                   value={pack.patient.complexity}
                   options={COMPLEXITY_OPTIONS}
                   allowEmpty={false}
-                  onChange={(complexity) =>
-                    updatePack({ ...pack, patient: { ...pack.patient, complexity } })
-                  }
+                  onChange={(complexity) => {
+                    if (
+                      complexity !== 'SIMPLE' &&
+                      complexity !== 'COMPLEX' &&
+                      complexity !== 'SCENARIO'
+                    ) {
+                      return;
+                    }
+                    updatePack({ ...pack, patient: { ...pack.patient, complexity } });
+                  }}
+                />
+                <SelectField
+                  label="情境難度（可選）"
+                  value={pack.patient.difficulty ?? ''}
+                  options={SCENARIO_DIFFICULTY_OPTIONS}
+                  emptyLabel="（未指定）"
+                  onChange={(next) => {
+                    const rest = { ...pack.patient };
+                    delete rest.difficulty;
+                    const difficulty =
+                      next === 'BASIC' || next === 'INTERMEDIATE' || next === 'ADVANCED'
+                        ? next
+                        : undefined;
+                    updatePack({
+                      ...pack,
+                      patient: difficulty ? { ...rest, difficulty } : rest,
+                    });
+                  }}
+                />
+                <Field label="年齡下限（空白＝隨機）">
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={pack.patient.ageMin ?? ''}
+                    placeholder="隨機（預設 ≥18）"
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const rest = { ...pack.patient };
+                      delete rest.ageMin;
+                      updatePack({
+                        ...pack,
+                        patient: raw === '' ? rest : { ...rest, ageMin: Number(raw) },
+                      });
+                    }}
+                  />
+                </Field>
+                <Field label="年齡上限（空白＝隨機）">
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={pack.patient.ageMax ?? ''}
+                    placeholder="隨機（預設 ≤90）"
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const rest = { ...pack.patient };
+                      delete rest.ageMax;
+                      updatePack({
+                        ...pack,
+                        patient: raw === '' ? rest : { ...rest, ageMax: Number(raw) },
+                      });
+                    }}
+                  />
+                </Field>
+                <SelectField
+                  label="性別限制（預設隨機）"
+                  value={pack.patient.sexConstraint ?? ''}
+                  options={SEX_CONSTRAINT_OPTIONS}
+                  emptyLabel="隨機（男女皆可）"
+                  onChange={(next) => {
+                    const rest = { ...pack.patient };
+                    delete rest.sexConstraint;
+                    const sexConstraint = next === 'M' || next === 'F' ? next : undefined;
+                    updatePack({
+                      ...pack,
+                      patient: sexConstraint ? { ...rest, sexConstraint } : rest,
+                    });
+                  }}
                 />
               </div>
+              {selectedWard && !selectedWard.isOpen ? (
+                <p role="note" className="creator-hint">
+                  注意：「{selectedWard.label}
+                  」屬於第二階段規劃，現時尚未開放遊玩，僅作預先建檔用途。
+                </p>
+              ) : null}
               <Field label="主訴">
                 <input
                   value={pack.patient.complaint}
@@ -502,7 +600,7 @@ export function CreatorPage() {
                 </button>
               </div>
               <p className="creator-hint">
-                姓名、性別同年齡唔綑綁病例；開局由遊戲隨機產生，唔使填。
+                姓名永不綁定病例；年齡與性別預設由遊戲隨機產生，僅在情境有明確臨床條件時才需設定限制。
               </p>
             </div>
           ) : null}
@@ -856,6 +954,9 @@ export function CreatorPage() {
           {step === 2 ? (
             <div className="creator-section">
               <h2>化驗／影像</h2>
+              <p className="creator-hint">
+                只需選擇檢查項目，系統會自動對應正式結果表；同一檢查可重複加入不同階段或不同結果。
+              </p>
               <div className="creator-inline">
                 <SelectField
                   label="加入化驗"
@@ -870,9 +971,11 @@ export function CreatorPage() {
                   onClick={() => {
                     const opt = LAB_TEST_OPTIONS.find((l) => l.id === labPick);
                     if (!opt) return;
+                    const resultId = resolveResultIdForInvestigation(opt.id);
                     const wbcBand = opt.analyte === 'wbc' ? 'wbc_high' : undefined;
                     const row: CasePackLabRow = {
                       testRef: opt.id,
+                      ...(resultId ? { resultId } : {}),
                       required: true,
                       stateKey: pack.course.initialState,
                       analyte: opt.analyte,
@@ -886,81 +989,146 @@ export function CreatorPage() {
                 </button>
               </div>
               <ul className="creator-list">
-                {pack.labs.map((lab, index) => (
-                  <li key={`${lab.testRef}-${index}`}>
-                    <div className="creator-grid">
-                      <SelectField
-                        label="化驗"
-                        value={lab.testRef}
-                        options={LAB_TEST_OPTIONS.map((l) => ({ id: l.id, label: l.label }))}
-                        allowEmpty={false}
-                        onChange={(testRef) => {
-                          const opt = LAB_TEST_OPTIONS.find((l) => l.id === testRef);
-                          const labs = pack.labs.map((row, i) => {
-                            if (i !== index) return row;
-                            const unit = opt?.unit ?? row.unit;
-                            return {
-                              testRef,
-                              required: row.required,
-                              stateKey: row.stateKey,
-                              analyte: opt?.analyte ?? row.analyte,
-                              ...(unit ? { unit } : {}),
-                              ...(row.bandId ? { bandId: row.bandId } : {}),
-                              ...(row.value != null ? { value: row.value } : {}),
-                            };
-                          });
-                          updatePack({ ...pack, labs });
-                        }}
-                      />
-                      <SelectField
-                        label="狀態"
-                        value={lab.stateKey}
-                        options={pack.course.states.map((s) => ({
-                          id: s.key,
-                          label: s.labelZh,
-                        }))}
-                        allowEmpty={false}
-                        onChange={(stateKey) => {
-                          const labs = pack.labs.map((row, i) =>
-                            i === index ? { ...row, stateKey } : row,
-                          );
-                          updatePack({ ...pack, labs });
-                        }}
-                      />
-                      <SelectField
-                        label="WBC／結果 band（可選）"
-                        value={lab.bandId ?? ''}
-                        options={bandsFor('wbc')}
-                        onChange={(bandId) => {
-                          const labs = pack.labs.map((row, i) => {
-                            if (i !== index) return row;
-                            return {
-                              testRef: row.testRef,
-                              required: row.required,
-                              stateKey: row.stateKey,
-                              analyte: row.analyte,
-                              ...(row.unit ? { unit: row.unit } : {}),
-                              ...(bandId ? { bandId, value: targetHintFor(bandId) } : {}),
-                            };
-                          });
-                          updatePack({ ...pack, labs });
-                        }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="creator-btn creator-btn--danger"
-                      onClick={() =>
-                        updatePack({
-                          ...pack,
-                          labs: pack.labs.filter((_, i) => i !== index),
-                        })
-                      }
-                    >
-                      刪除
-                    </button>
-                  </li>
-                ))}
+                {pack.labs.map((lab, index) => {
+                  const analytes = analytesForInvestigation(lab.testRef);
+                  return (
+                    <li key={`${lab.testRef}-${index}`}>
+                      <div className="creator-grid">
+                        <SelectField
+                          label="化驗項目"
+                          value={lab.testRef}
+                          options={LAB_TEST_OPTIONS.map((l) => ({ id: l.id, label: l.label }))}
+                          allowEmpty={false}
+                          onChange={(testRef) => {
+                            const opt = LAB_TEST_OPTIONS.find((l) => l.id === testRef);
+                            const nextResultId = resolveResultIdForInvestigation(testRef);
+                            const nextAnalytes = analytesForInvestigation(testRef);
+                            const nextAnalyte =
+                              nextAnalytes.find((a) => a.id === lab.analyte) ??
+                              nextAnalytes.find((a) => a.id === opt?.analyte) ??
+                              nextAnalytes[0];
+                            const labs = pack.labs.map((row, i) => {
+                              if (i !== index) return row;
+                              const unit = nextAnalyte?.unit ?? opt?.unit ?? row.unit;
+                              const analyte = nextAnalyte?.id ?? opt?.analyte ?? row.analyte;
+                              return {
+                                testRef,
+                                ...(nextResultId ? { resultId: nextResultId } : {}),
+                                required: row.required,
+                                stateKey: row.stateKey,
+                                analyte,
+                                ...(unit ? { unit } : {}),
+                                ...(analyte === 'wbc' && row.bandId ? { bandId: row.bandId } : {}),
+                                ...(row.value != null ? { value: row.value } : {}),
+                              };
+                            });
+                            updatePack({ ...pack, labs });
+                          }}
+                        />
+                        <SelectField
+                          label="狀態"
+                          value={lab.stateKey}
+                          options={pack.course.states.map((s) => ({
+                            id: s.key,
+                            label: s.labelZh,
+                          }))}
+                          allowEmpty={false}
+                          onChange={(stateKey) => {
+                            const labs = pack.labs.map((row, i) =>
+                              i === index ? { ...row, stateKey } : row,
+                            );
+                            updatePack({ ...pack, labs });
+                          }}
+                        />
+                        {analytes.length > 0 ? (
+                          <SelectField
+                            label="指標"
+                            value={lab.analyte}
+                            options={analytes.map((a) => ({
+                              id: a.id,
+                              label: a.unit ? `${a.label} (${a.unit})` : a.label,
+                            }))}
+                            allowEmpty={false}
+                            onChange={(analyteId) => {
+                              const found = analytes.find((a) => a.id === analyteId);
+                              const labs = pack.labs.map((row, i) => {
+                                if (i !== index) return row;
+                                const next: CasePackLabRow = {
+                                  testRef: row.testRef,
+                                  ...(row.resultId ? { resultId: row.resultId } : {}),
+                                  required: row.required,
+                                  stateKey: row.stateKey,
+                                  analyte: analyteId,
+                                  ...(found?.unit ? { unit: found.unit } : {}),
+                                  ...(analyteId === 'wbc' && row.bandId
+                                    ? { bandId: row.bandId }
+                                    : {}),
+                                  ...(row.value != null ? { value: row.value } : {}),
+                                };
+                                return next;
+                              });
+                              updatePack({ ...pack, labs });
+                            }}
+                          />
+                        ) : null}
+                        {lab.analyte === 'wbc' ? (
+                          <SelectField
+                            label="WBC band（可選）"
+                            value={lab.bandId ?? ''}
+                            options={bandsFor('wbc')}
+                            onChange={(bandId) => {
+                              const labs = pack.labs.map((row, i) => {
+                                if (i !== index) return row;
+                                return {
+                                  testRef: row.testRef,
+                                  ...(row.resultId ? { resultId: row.resultId } : {}),
+                                  required: row.required,
+                                  stateKey: row.stateKey,
+                                  analyte: row.analyte,
+                                  ...(row.unit ? { unit: row.unit } : {}),
+                                  ...(bandId ? { bandId, value: targetHintFor(bandId) } : {}),
+                                };
+                              });
+                              updatePack({ ...pack, labs });
+                            }}
+                          />
+                        ) : (
+                          <Field label={`數值（${lab.unit ?? '可選'}）`}>
+                            <input
+                              type="number"
+                              step="any"
+                              value={lab.value ?? ''}
+                              placeholder="預設參考值"
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const labs = pack.labs.map((row, i) => {
+                                  if (i !== index) return row;
+                                  const rest = { ...row };
+                                  delete rest.value;
+                                  delete rest.bandId;
+                                  return raw === '' ? rest : { ...rest, value: Number(raw) };
+                                });
+                                updatePack({ ...pack, labs });
+                              }}
+                            />
+                          </Field>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="creator-btn creator-btn--danger"
+                        onClick={() =>
+                          updatePack({
+                            ...pack,
+                            labs: pack.labs.filter((_, i) => i !== index),
+                          })
+                        }
+                      >
+                        刪除
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
 
               <h3>影像</h3>
@@ -985,8 +1153,10 @@ export function CreatorPage() {
                     const text =
                       (reportPick ? CXR_REPORT_TEXT[reportPick] : undefined) ??
                       'Report pending clinical review.';
+                    const resultId = resolveResultIdForInvestigation(radPick);
                     const row: CasePackRadiology = {
                       studyRef: radPick,
+                      ...(resultId ? { resultId } : {}),
                       required: true,
                       stateKey: pack.course.initialState,
                       textReport: text,
@@ -1006,8 +1176,15 @@ export function CreatorPage() {
                       options={RADIOLOGY_OPTIONS}
                       allowEmpty={false}
                       onChange={(studyRef) => {
+                        const resultId = resolveResultIdForInvestigation(studyRef);
                         const radiology = pack.radiology.map((row, i) =>
-                          i === index ? { ...row, studyRef } : row,
+                          i === index
+                            ? {
+                                ...row,
+                                studyRef,
+                                ...(resultId ? { resultId } : {}),
+                              }
+                            : row,
                         );
                         updatePack({ ...pack, radiology });
                       }}

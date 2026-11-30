@@ -254,6 +254,8 @@ describe('每個檢查只保留最近 5 份報告', () => {
     abnormal: false,
     items: [],
     text: 'x',
+    source: 'SHARED_DEFAULT',
+    sampledAt: 0,
     reviewStatus: 'PENDING_CLINICAL_REVIEW',
   });
 

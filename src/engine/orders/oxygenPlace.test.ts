@@ -10,7 +10,7 @@ import {
   realEngine,
   realTables,
 } from '../test/realEngine';
-import { OXYGEN_DEVICES } from './oxygen';
+import { OXYGEN_DEVICES, evaluateOxygenTargetMet, getOrderedSpo2Target } from './oxygen';
 
 const tables = realTables();
 const engine = realEngine();
@@ -105,5 +105,67 @@ describe('氧氣治療本地落單', () => {
     ).toEqual({});
     const peep = place('oxygen.niv', { value: 21, unit: '%' }, { value: 20, unit: 'cmH2O' });
     expect(Object.values(peep.state.orders)[0]?.params.rate).toEqual({ value: 20, unit: 'cmH2O' });
+  });
+
+  it('區分設定 SpO2 目標與實測 SpO2，並支援 v31 Venturi 與目標達成判斷', () => {
+    const v31 = place('oxygen.venturi', { value: 31, unit: '%' });
+    expect(Object.values(v31.state.orders)).toHaveLength(1);
+
+    const structured = feed(engine, engine.init(params('oxygen-structured')), [
+      intentEvent({
+        type: 'PLACE_CATALOG',
+        patientId: 'p1',
+        catalogId: 'oxygen.venturi',
+        text: 'Oxygen therapy Venturi mask 31% 88–92% None',
+        params: {
+          drugFormularyId: null,
+          dose: { value: 31, unit: '%' },
+          route: null,
+          summary: 'Oxygen therapy Venturi mask 31% 88–92% None',
+          oxygen: {
+            deviceId: 'venturi',
+            spo2TargetId: 'copd_88_92',
+            spo2TargetRange: { low: 88, high: 92 },
+            humidificationId: 'none',
+            venturiFio2Pct: 31,
+          },
+        },
+      }),
+    ]);
+    const order = Object.values(structured.state.orders)[0];
+    expect(order).toBeDefined();
+    if (!order) return;
+
+    expect(getOrderedSpo2Target(order)?.spo2TargetId).toBe('copd_88_92');
+    expect(evaluateOxygenTargetMet(order, 90)).toEqual({
+      status: 'MET',
+      met: true,
+      setTargetId: 'copd_88_92',
+      setRange: { low: 88, high: 92 },
+      measuredSpo2: 90,
+      targetMatchesExpected: true,
+    });
+    expect(evaluateOxygenTargetMet(order, 96)).toMatchObject({
+      status: 'ABOVE_TARGET',
+      met: false,
+    });
+    expect(evaluateOxygenTargetMet(order, 85)).toMatchObject({
+      status: 'BELOW_TARGET',
+      met: false,
+    });
+    expect(evaluateOxygenTargetMet(order, 90, 'standard_94_98')).toMatchObject({
+      status: 'MET',
+      met: true,
+      targetMatchesExpected: false,
+    });
+
+    const legacy = Object.values(v31.state.orders)[0];
+    expect(legacy).toBeDefined();
+    if (!legacy) return;
+    expect(getOrderedSpo2Target(legacy)).toBeNull();
+    expect(evaluateOxygenTargetMet(legacy, 95)).toMatchObject({
+      status: 'NO_TARGET_SET',
+      met: false,
+    });
   });
 });

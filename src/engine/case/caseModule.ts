@@ -181,7 +181,11 @@ export function createPatientState(
   const base: VitalNumbers = { ...trajectory.target };
   const id = opts.id ?? 'p1';
   const usedNames = new Set(Object.values(state.patients).map((p) => p.demographics.name));
-  const demographics = pickDemographics(state.seed, id, ctx.config);
+  const demographics = pickDemographics(state.seed, id, ctx.config, {
+    ageMin: template.ageMin,
+    ageMax: template.ageMax,
+    sexConstraint: template.sexConstraint,
+  });
   const blank: Patient = {
     id,
     bed: opts.bed ?? template.bed,

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { testConfig } from '../test/helpers';
-import { pickDemographics } from './demographics';
+import { filterWardTemplatesWithReport, matchTemplatesForPatient } from '../ward/generate';
+import {
+  fitsDemographicConstraint,
+  hasDemographicIntersection,
+  pickDemographics,
+} from './demographics';
+import type { CaseTemplateRow } from './tables';
 
 const config = testConfig;
 const { ageMin, ageMax } = config.patient.demographics;
@@ -50,5 +56,71 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
       expect(pickDemographics(`x${String(i)}`, 'p1', allMale).sex).toBe('M');
       expect(pickDemographics(`x${String(i)}`, 'p1', allFemale).sex).toBe('F');
     }
+  });
+
+  it('無約束時同舊版輸出完全相同；有年齡／性別限制時嚴格遵守，空交集報錯而不靜靜放寬', () => {
+    const baseline = pickDemographics('compat-seed', 'p2', config);
+    expect(pickDemographics('compat-seed', 'p2', config, {})).toEqual(baseline);
+
+    for (let i = 0; i < 100; i += 1) {
+      const d = pickDemographics(`bounded-${String(i)}`, 'p1', config, {
+        ageMin: 65,
+        ageMax: 75,
+        sexConstraint: 'F',
+      });
+      expect(d.sex).toBe('F');
+      expect(d.age).toBeGreaterThanOrEqual(65);
+      expect(d.age).toBeLessThanOrEqual(75);
+    }
+
+    expect(() => pickDemographics('bad', 'p1', config, { ageMin: 95, ageMax: 100 })).toThrow(
+      /無交集/,
+    );
+    expect(hasDemographicIntersection(config, { ageMin: 95, ageMax: 100 })).toBe(false);
+    expect(fitsDemographicConstraint({ sex: 'M', age: 70 }, { sexConstraint: 'F' })).toBe(false);
+    expect(
+      fitsDemographicConstraint(
+        { sex: 'F', age: 70 },
+        { ageMin: 65, ageMax: 75, sexConstraint: 'F' },
+      ),
+    ).toBe(true);
+  });
+
+  it('配對病房病例模板時只派給符合病人，空交集／無匹配產出略過報告且不靜靜放寬', () => {
+    const baseTemplate: CaseTemplateRow = {
+      id: 't-base',
+      fsmId: 'f1',
+      bed: 1,
+      demographics: { name: 'A', code: 'FULL' },
+      presentingComplaint: '發燒',
+      pastMedicalHistory: [],
+      knownDiagnoses: [],
+      complexity: 'SIMPLE',
+      wards: ['MED'],
+      allergies: [],
+      diagnosisIds: ['pneumonia'],
+      diagnosisTerms: ['pneumonia'],
+      symptomsByState: { INITIAL: [] },
+      reversibleCauseIds: [],
+      deathCause: 'arrest',
+    };
+    const femaleOnly: CaseTemplateRow = { ...baseTemplate, id: 't-female', sexConstraint: 'F' };
+    const impossibleAge: CaseTemplateRow = {
+      ...baseTemplate,
+      id: 't-bad',
+      ageMin: 95,
+      ageMax: 100,
+    };
+
+    const report = filterWardTemplatesWithReport([femaleOnly, impossibleAge], config);
+    expect(report.eligible.map((t) => t.id)).toEqual(['t-female']);
+    expect(report.skipped).toHaveLength(1);
+    expect(report.skipped[0]?.templateId).toBe('t-bad');
+    expect(report.skipped[0]?.reason).toMatch(/交集/);
+
+    const matchedForMale = matchTemplatesForPatient([femaleOnly], { sex: 'M', age: 40 });
+    expect(matchedForMale).toEqual([]);
+    const matchedForFemale = matchTemplatesForPatient([femaleOnly], { sex: 'F', age: 40 });
+    expect(matchedForFemale.map((t) => t.id)).toEqual(['t-female']);
   });
 });

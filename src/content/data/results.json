@@ -424,7 +424,8 @@
         "text": "Right lower lobe consolidation. No significant pleural effusion.",
         "abnormal": true
       }
-    }
+    },
+    "sharedDefault": "DISABLED"
   },
   {
     "id": "res.us.abdomen",
@@ -739,7 +740,8 @@
         "text": "CT pulmonary angiogram: placeholder report pending clinical review.",
         "abnormal": false
       }
-    }
+    },
+    "sharedDefault": "DISABLED"
   },
   {
     "id": "res.ct.abdomen",
@@ -754,7 +756,24 @@
         "text": "CT abdomen and pelvis: placeholder report pending clinical review.",
         "abnormal": false
       }
-    }
+    },
+    "sharedDefault": "DISABLED"
+  },
+  {
+    "id": "res.ct.abdomen.noncontrast",
+    "kind": "REPORT",
+    "label": "CT abdomen and pelvis (non-contrast)",
+    "reportDelaySec": 3600,
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "note": "佔位數值：數值未經臨床審核，唔代表真實臨床資料（implementation-plan R6）。",
+    "items": [],
+    "textByState": {
+      "*": {
+        "text": "CT abdomen and pelvis (non-contrast): placeholder, not used.",
+        "abnormal": false
+      }
+    },
+    "sharedDefault": "DISABLED"
   },
   {
     "id": "res.clotting",
@@ -2904,7 +2923,8 @@
           "abnormal": true
         }
       }
-    }
+    },
+    "sharedDefault": "DISABLED"
   },
   {
     "id": "res.ct.kub",
@@ -2927,7 +2947,8 @@
           "abnormal": true
         }
       }
-    }
+    },
+    "sharedDefault": "DISABLED"
   },
   {
     "id": "res.mri.spine",
@@ -3077,5 +3098,96 @@
         }
       }
     }
+  },
+  {
+    "id": "res.ue",
+    "kind": "PANEL",
+    "label": "U&E",
+    "reportDelaySec": 1500,
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "note": "佔位數值：獨立 U&E 面板，數值未經臨床審核（不與 RFT 共用別名或分析項目清單）。",
+    "items": [
+      {
+        "id": "na",
+        "label": "Na",
+        "unit": "mmol/L",
+        "decimals": 0,
+        "ref": {
+          "low": 135,
+          "high": 145
+        },
+        "byState": {
+          "DETERIORATING": 137,
+          "SEPTIC_SHOCK": 134,
+          "STABILISING": 137,
+          "*": 134
+        }
+      },
+      {
+        "id": "k",
+        "label": "K",
+        "unit": "mmol/L",
+        "decimals": 1,
+        "ref": {
+          "low": 3.5,
+          "high": 5
+        },
+        "byState": {
+          "DETERIORATING": 4.2,
+          "SEPTIC_SHOCK": 5.3,
+          "STABILISING": 4.3,
+          "*": 5.3
+        }
+      },
+      {
+        "id": "cl",
+        "label": "Chloride",
+        "unit": "mmol/L",
+        "decimals": 0,
+        "ref": {
+          "low": 98,
+          "high": 107
+        },
+        "byState": {
+          "DETERIORATING": 102,
+          "SEPTIC_SHOCK": 100,
+          "STABILISING": 102,
+          "*": 100
+        }
+      },
+      {
+        "id": "hco3",
+        "label": "HCO3⁻",
+        "unit": "mmol/L",
+        "decimals": 1,
+        "ref": {
+          "low": 22,
+          "high": 26
+        },
+        "byState": {
+          "DETERIORATING": 23.0,
+          "SEPTIC_SHOCK": 18.0,
+          "STABILISING": 23.5,
+          "*": 18.0
+        }
+      },
+      {
+        "id": "urea",
+        "label": "Urea",
+        "unit": "mmol/L",
+        "decimals": 1,
+        "ref": {
+          "low": 2.5,
+          "high": 7.8
+        },
+        "byState": {
+          "DETERIORATING": 8.4,
+          "SEPTIC_SHOCK": 14.2,
+          "STABILISING": 9,
+          "*": 14.2
+        }
+      }
+    ],
+    "textByState": {}
   }
 ]

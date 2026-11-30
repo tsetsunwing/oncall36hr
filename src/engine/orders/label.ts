@@ -10,7 +10,12 @@ export function composeOrderLabel(
   const fluid = order.params.fluidRegimen;
   if (fluid)
     return `${fluid.solutions.join(' → ')}${fluid.additive ? ` + ${fluid.additive}` : ''} · ${String(fluid.volumeMl)} mL / ${String(fluid.durationSeconds / 3600)} h${fluid.maxBags ? ` · ${String(fluid.maxBags)} bags` : ''}${fluid.maxDurationSeconds ? ` · ${String(fluid.maxDurationSeconds / 3600)} h total` : ''}`;
-  const base = order.params.drugName ?? row?.label ?? order.catalogId;
+  const protocol = row?.ctProtocol
+    ? row.ctProtocol.contrast === 'NONE'
+      ? '（不用造影劑）'
+      : '（用造影劑）'
+    : '';
+  const base = `${order.params.drugName ?? row?.label ?? order.catalogId}${protocol}`;
   const dose = order.params.dose
     ? ` ${String(order.params.dose.value)} ${order.params.dose.unit}`
     : '';

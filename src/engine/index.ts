@@ -57,6 +57,7 @@ export {
 } from './core/rng';
 export {
   CURRENT_SCHEMA,
+  MIN_SUPPORTED_SCHEMA,
   DIFFICULTIES,
   MODES,
   PLAYER_RANKS,
@@ -125,14 +126,62 @@ export { bedsideModule } from './bedside/bedside';
 export { caseModule } from './case/caseModule';
 export { composeOrderLabel } from './orders/label';
 export {
+  CT_BODY_PART_LABELS,
+  CT_CONTRAST_LABELS,
+  listCtProtocols,
+  resolveCtOrder,
+  supportedCtProtocols,
+  type CtBodyPart,
+  type CtContrast,
+  type CtProtocolEntry,
+  type CtResolution,
+} from './orders/ctProtocol';
+export { INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from './results/sample';
+export {
   OXYGEN_DEVICES,
+  OXYGEN_HUMIDIFICATION_IDS,
+  OXYGEN_SPO2_TARGET_IDS,
+  OXYGEN_SPO2_TARGET_RANGES,
   VENTURI_FIO2,
+  evaluateOxygenTargetMet,
+  getOrderedSpo2Target,
+  normalizeOxygenHumidificationId,
+  normalizeOxygenTargetId,
   oxygenDeviceByCatalog,
   oxygenDeviceById,
   oxygenOrderRejected,
+  spo2TargetRangeFor,
+  type OrderedOxygenMeta,
   type OxygenDevice,
   type OxygenDeviceId,
+  type OxygenHumidificationId,
+  type OxygenSpo2TargetId,
+  type OxygenTargetEvalStatus,
+  type OxygenTargetEvaluation,
+  type Spo2TargetRange,
 } from './orders/oxygen';
+export {
+  evaluateFluidComplete,
+  normalizeFluidSolutionId,
+  type FluidCompletionEvaluation,
+  type FluidCompletionRule,
+} from './orders/fluid';
+export {
+  effectiveDemographicBounds,
+  fitsDemographicConstraint,
+  hasDemographicIntersection,
+  pickDemographics,
+  type DemographicConstraint,
+  type PatientDemographics,
+} from './case/demographics';
+export {
+  filterWardTemplatesWithReport,
+  matchTemplatesForPatient,
+  plannedCallCount,
+  shiftSeconds,
+  type TemplateFilterReport,
+  type TemplateSkipItem,
+} from './ward/generate';
 export { DRAIN_CATALOG_ID, normalizeDrainSite } from './orders/drains';
 export { matchQuickPhrase, normalizePhrase } from './orders/quickPhrase';
 export { meanArterialPressure, computeMews, type MewsResult } from './case/mews';
@@ -219,7 +268,6 @@ export { wardModule } from './ward/wardModule';
 export { subordinateOrderModule } from './ward/delegation';
 export { nurseForBed } from './ward/nurses';
 export { reachableRanks, skippedRanks } from './ward/consult';
-export { plannedCallCount, shiftSeconds } from './ward/generate';
 export {
   CALL_RESPONSES,
   DELEGATION_TASKS,

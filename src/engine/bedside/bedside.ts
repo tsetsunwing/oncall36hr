@@ -24,6 +24,7 @@ import {
 } from '../orders/treatmentDrug';
 import { DRAIN_CATALOG_ID, normalizeDrainSite } from '../orders/drains';
 import { oxygenOrderRejected } from '../orders/oxygen';
+import { oxygenOrderMetaSchema } from '../orders/orderTypes';
 import { matchQuickPhrase } from '../orders/quickPhrase';
 import { nurseForBed } from '../ward/nurses';
 import { awayOf, contrastScreened } from '../case/away';
@@ -38,7 +39,9 @@ const reject = (
     | 'ORDER_UNKNOWN'
     | 'ORDER_INVALID'
     | 'PATIENT_AWAY'
-    | 'CONTRAST_NOT_SCREENED',
+    | 'CONTRAST_NOT_SCREENED'
+    | 'PATIENT_NOT_TRANSPORTABLE'
+    | 'ORDER_DUPLICATE',
 ): Reduction => ({
   state,
   effects: [{ type: 'NOTICE', kind, tone: 'warn' }],
@@ -85,8 +88,20 @@ const placedParamsSchema = z
     treatmentDrugId: z.string().min(1).optional(),
     summary: z.string().min(1).optional(),
     site: z.string().min(1).max(80).optional(),
+    oxygen: oxygenOrderMetaSchema.optional(),
   })
   .strict();
+
+const UNFINISHED_STATUSES: readonly string[] = ['PENDING_PARSE', 'GATED', 'QUEUED', 'RUNNING'];
+
+function hasUnfinishedOrder(state: GameState, patientId: string, catalogId: string): boolean {
+  return Object.values(state.orders).some(
+    (order) =>
+      order.patientId === patientId &&
+      order.catalogId === catalogId &&
+      UNFINISHED_STATUSES.includes(order.status),
+  );
+}
 
 function placeCatalog(
   state: GameState,
@@ -102,9 +117,13 @@ function placeCatalog(
   if (!patient || !thread) return reject(state, 'PATIENT_UNKNOWN');
   const row = ctx.tables['order-catalog'].find((item) => item.id === intent.catalogId);
   if (!row) return reject(state, 'ORDER_UNKNOWN');
+  if (row.type === 'CT' && hasUnfinishedOrder(state, patient.id, row.id))
+    return reject(state, 'ORDER_DUPLICATE');
   if (awayOf(state, patient.id, ctx)) return reject(state, 'PATIENT_AWAY');
   if (row.requiresContrastScreen && !contrastScreened(state, patient.id))
     return reject(state, 'CONTRAST_NOT_SCREENED');
+  if ((row.leavesWardSec ?? 0) > 0 && state.resus[patient.id]?.status === 'ARREST')
+    return reject(state, 'PATIENT_NOT_TRANSPORTABLE');
   const parsed = placedParamsSchema.safeParse(intent.params);
   if (!parsed.success) return reject(state, 'ORDER_INVALID');
   const params = parsed.data;
@@ -159,6 +178,7 @@ function placeCatalog(
     ...(params.diluent ? { diluent: params.diluent } : {}),
     ...(params.volumeMl ? { volumeMl: params.volumeMl } : {}),
     ...(params.infuseOverMinutes ? { infuseOverMinutes: params.infuseOverMinutes } : {}),
+    ...(params.oxygen ? { oxygen: params.oxygen } : {}),
     ...(drainSite
       ? { site: drainSite, summary: params.summary ?? `Surgical drain ${drainSite}` }
       : params.summary
@@ -219,6 +239,11 @@ function placeCatalogBatch(
   if (awayOf(state, patient.id, ctx)) return reject(state, 'PATIENT_AWAY');
   if (rows.some((row) => row.requiresContrastScreen) && !contrastScreened(state, patient.id))
     return reject(state, 'CONTRAST_NOT_SCREENED');
+  if (
+    rows.some((row) => (row.leavesWardSec ?? 0) > 0) &&
+    state.resus[patient.id]?.status === 'ARREST'
+  )
+    return reject(state, 'PATIENT_NOT_TRANSPORTABLE');
   const submittedAt = state.clock.t;
   const withPlayerLine = appendLine(state, {
     t: submittedAt,

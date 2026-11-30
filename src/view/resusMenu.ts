@@ -10,7 +10,16 @@ export const RESUS_MENU = [
       { id: 'qw.resus.ecg', label: '十二導聯心電圖 12-Lead ECG' },
       { id: 'qw.resus.glucose', label: '血糖 Blood Glucose' },
       { id: 'qw.resus.pocus', label: '床邊超聲波 Point-of-Care Ultrasound (POCUS)' },
-      { id: 'qw.resus.ct', label: '無對比劑電腦掃描 Non-Contrast CT Scan' },
+      { id: 'qw.resus.ct.head', label: '無對比劑電腦掃描 腦部 Non-Contrast CT Head' },
+      { id: 'qw.resus.ct.chest', label: '無對比劑電腦掃描 胸部 Non-Contrast CT Chest' },
+      {
+        id: 'qw.resus.ct.abdomen',
+        label: '無對比劑電腦掃描 腹部及盆腔 Non-Contrast CT Abdomen and Pelvis',
+      },
+      {
+        id: 'qw.resus.ct.urinary',
+        label: '無對比劑電腦掃描 泌尿道 (KUB) Non-Contrast CT Urinary Tract (KUB)',
+      },
     ],
   },
   {

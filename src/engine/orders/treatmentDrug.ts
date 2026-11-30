@@ -10,6 +10,7 @@ import {
   getDrugEffectTables,
   normToken,
   resolveDrugPreset,
+  type DrugEffectTables,
   type VitalPreset,
 } from '@/content/drugEffects';
 import { parseMentions } from '../chat/mentions';
@@ -97,6 +98,15 @@ function catalogByName(name: string, ctx: EngineContext): OrderCatalogRow | unde
   );
 }
 
+/** 用引擎實際載入嘅表（測試可換表），唔直接讀全域 content。 */
+function drugEffectTablesOf(ctx: EngineContext): DrugEffectTables {
+  return {
+    classes: ctx.tables['drug-class-effects'],
+    overrides: ctx.tables['drug-effect-overrides'],
+    categories: ctx.tables['effect-categories'],
+  };
+}
+
 export function placeTreatmentDrug(
   state: GameState,
   patient: Patient,
@@ -127,14 +137,17 @@ export function placeTreatmentDrug(
   let row = unlisted;
   let orderParams = storedParams(params, null, drug.name);
   let effectPreset: VitalPreset | undefined;
+  let effectFlags: readonly string[] = [];
   let askEffect = false;
   if (matched && matched.id !== UNLISTED_DRUG_CATALOG_ID) {
     row = matched;
     orderParams = storedParams(params, matched.formularyId ?? null, null);
   } else {
-    const decision = resolveDrugPreset(drug, params.dose, params.route, getDrugEffectTables());
-    if (decision.kind === 'preset') effectPreset = decision.preset;
-    else askEffect = true;
+    const decision = resolveDrugPreset(drug, params.dose, params.route, drugEffectTablesOf(ctx));
+    if (decision.kind === 'preset') {
+      effectPreset = decision.preset;
+      effectFlags = decision.flags;
+    } else askEffect = true;
   }
 
   const input: PlaceInput = {
@@ -145,6 +158,7 @@ export function placeTreatmentDrug(
     preferredExecutor: null,
     submittedAt,
     ...(effectPreset ? { effectPreset } : {}),
+    ...(effectFlags.length > 0 ? { effectFlags } : {}),
   };
   const placed = placeAndAck(withPlayerLine, patient, [input], addressed, ctx);
   const order = placed.orders[0];

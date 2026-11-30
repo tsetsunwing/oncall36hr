@@ -393,7 +393,11 @@
     "pharmacyGate": false,
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "leavesWardSec": 1800
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "CHEST",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "img.us.abdomen",
@@ -941,20 +945,6 @@
     "reviewStatus": "PENDING_CLINICAL_REVIEW"
   },
   {
-    "id": "proc.ct.noncontrast",
-    "type": "PROCEDURE",
-    "label": "Non-Contrast CT Scan",
-    "aliases": ["Non-Contrast CT Scan"],
-    "executors": ["NURSE"],
-    "fixedDurationSec": 0,
-    "setsFlags": [],
-    "cancelWhile": ["QUEUED", "RUNNING"],
-    "sunkEffectRule": "DISCARD",
-    "pharmacyGate": false,
-    "nurseGate": "NEVER",
-    "reviewStatus": "PENDING_CLINICAL_REVIEW"
-  },
-  {
     "id": "proc.bvm",
     "type": "PROCEDURE",
     "label": "Bag-Valve-Mask (BVM) Ventilation",
@@ -1419,7 +1409,11 @@
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
     "resultId": "res.ctpa",
     "leavesWardSec": 1800,
-    "requiresContrastScreen": true
+    "requiresContrastScreen": true,
+    "ctProtocol": {
+      "bodyPart": "CHEST",
+      "contrast": "CONTRAST"
+    }
   },
   {
     "id": "img.ct.abdomen",
@@ -1436,7 +1430,31 @@
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
     "resultId": "res.ct.abdomen",
     "leavesWardSec": 1800,
-    "requiresContrastScreen": true
+    "requiresContrastScreen": true,
+    "ctProtocol": {
+      "bodyPart": "ABDOMEN_PELVIS",
+      "contrast": "CONTRAST"
+    }
+  },
+  {
+    "id": "img.ct.abdomen.noncontrast",
+    "type": "CT",
+    "label": "CT abdomen and pelvis (non-contrast)",
+    "aliases": ["ct abdomen non-contrast", "non-contrast ct abdomen", "Non-Contrast CT Abdomen"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": [],
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "DISCARD",
+    "pharmacyGate": false,
+    "nurseGate": "NEVER",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "resultId": "res.ct.abdomen.noncontrast",
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "ABDOMEN_PELVIS",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "lab.clotting",
@@ -2598,7 +2616,11 @@
     "pharmacyGate": false,
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "leavesWardSec": 1800
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "HEAD",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "img.ct.kub",
@@ -2614,7 +2636,11 @@
     "pharmacyGate": false,
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "leavesWardSec": 1800
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "URINARY_TRACT",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "img.mri.spine",
@@ -2781,5 +2807,110 @@
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
     "formularyId": "potassium-chloride"
+  },
+  {
+    "id": "lab.ue",
+    "type": "LAB_BLOOD",
+    "label": "U&E",
+    "aliases": ["u&e", "u & e", "ue", "urea and electrolytes", "electrolytes", "電解質"],
+    "executors": ["NURSE", "SUBORDINATE", "PLAYER"],
+    "fixedDurationSec": 300,
+    "setsFlags": [],
+    "resultId": "res.ue",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "DISCARD",
+    "pharmacyGate": false,
+    "nurseGate": "NEVER",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
+  },
+  {
+    "id": "drug.cefotaxime",
+    "type": "DRUG",
+    "label": "Cefotaxime",
+    "aliases": ["cefotaxime"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": ["abx.iv"],
+    "formularyId": "cefotaxime",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "KEEP_PARTIAL",
+    "pharmacyGate": true,
+    "nurseGate": "ALWAYS",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
+  },
+  {
+    "id": "drug.doxycycline",
+    "type": "DRUG",
+    "label": "Doxycycline",
+    "aliases": ["doxycycline"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 300,
+    "setsFlags": [],
+    "formularyId": "doxycycline",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "DISCARD",
+    "pharmacyGate": true,
+    "nurseGate": "ALWAYS",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
+  },
+  {
+    "id": "drug.azithromycin",
+    "type": "DRUG",
+    "label": "Azithromycin",
+    "aliases": ["azithromycin"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": [],
+    "formularyId": "azithromycin",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "KEEP_PARTIAL",
+    "pharmacyGate": true,
+    "nurseGate": "ALWAYS",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
+  },
+  {
+    "id": "drug.clarithromycin",
+    "type": "DRUG",
+    "label": "Clarithromycin",
+    "aliases": ["clarithromycin"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": [],
+    "formularyId": "clarithromycin",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "KEEP_PARTIAL",
+    "pharmacyGate": true,
+    "nurseGate": "ALWAYS",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
+  },
+  {
+    "id": "drug.levofloxacin",
+    "type": "DRUG",
+    "label": "Levofloxacin",
+    "aliases": ["levofloxacin"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": [],
+    "formularyId": "levofloxacin",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "KEEP_PARTIAL",
+    "pharmacyGate": true,
+    "nurseGate": "ALWAYS",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
+  },
+  {
+    "id": "drug.moxifloxacin",
+    "type": "DRUG",
+    "label": "Moxifloxacin",
+    "aliases": ["moxifloxacin"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": [],
+    "formularyId": "moxifloxacin",
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "KEEP_PARTIAL",
+    "pharmacyGate": true,
+    "nurseGate": "ALWAYS",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW"
   }
 ]

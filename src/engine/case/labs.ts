@@ -67,12 +67,41 @@ export function diagnosisBase(
   return undefined;
 }
 
-/** 每個化驗項目 id 對應嘅表內定義（同一個 id 可能出現在幾張報告）。 */
+function mergeRecords<T>(
+  first: Readonly<Record<string, T>> | undefined,
+  second: Readonly<Record<string, T>> | undefined,
+): Record<string, T> {
+  return { ...second, ...first };
+}
+
+/**
+ * 同一個化驗項目 id 可能出現在幾張報告（例如乳酸同時在血氣與乳酸報告內）。
+ * 定義按報告 id 排序後合併：同一診斷、同一狀態有兩個值時，排序在前的報告優先
+ * （內容驗證會把這種衝突當作錯誤），所以結果不受 results 表內次序影響。
+ */
 export function resultItemIndex(tables: EngineTables): Map<string, ResultItemRow> {
   const index = new Map<string, ResultItemRow>();
-  for (const result of tables.results) {
+  const sorted = [...tables.results].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const result of sorted) {
     for (const item of result.items) {
-      if (!index.has(item.id)) index.set(item.id, item);
+      const existing = index.get(item.id);
+      if (!existing) {
+        index.set(item.id, item);
+        continue;
+      }
+      const diagnosisIds = new Set([
+        ...Object.keys(existing.byDiagnosis ?? {}),
+        ...Object.keys(item.byDiagnosis ?? {}),
+      ]);
+      const byDiagnosis: Record<string, Readonly<Record<string, number>>> = {};
+      for (const id of diagnosisIds) {
+        byDiagnosis[id] = mergeRecords(existing.byDiagnosis?.[id], item.byDiagnosis?.[id]);
+      }
+      index.set(item.id, {
+        ...existing,
+        byState: mergeRecords(existing.byState, item.byState),
+        ...(diagnosisIds.size > 0 ? { byDiagnosis } : {}),
+      });
     }
   }
   return index;

@@ -1,8 +1,100 @@
 /** 創建頁用嘅選項庫（下拉／按鈕；唔要求護士手打 ID）。 */
+import { WARD_LIST } from '../wards';
+import orderCatalogData from '../data/order-catalog.json';
+import resultsData from '../data/results.json';
+import { ANTIBIOTIC_CLASS_MAPPINGS, ANTIBIOTIC_DRUG_ENTRIES } from '../antibioticClasses';
 
 export interface Option {
   readonly id: string;
   readonly label: string;
+}
+
+export interface InvestigationAnalyte {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: string;
+  readonly ref: { readonly low: number; readonly high: number };
+}
+
+export interface InvestigationMeta {
+  readonly catalogId: string;
+  readonly resultId: string;
+  readonly label: string;
+  readonly type: string;
+  readonly kind: 'PANEL' | 'REPORT';
+  readonly analytes: readonly InvestigationAnalyte[];
+}
+
+interface RawCatalogRow {
+  readonly id: string;
+  readonly type: string;
+  readonly label: string;
+  readonly resultId?: string;
+}
+
+interface RawResultRow {
+  readonly id: string;
+  readonly kind: 'PANEL' | 'REPORT';
+  readonly label: string;
+  readonly items: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly unit: string;
+    readonly ref: { readonly low: number; readonly high: number };
+  }[];
+}
+
+const CATALOG_ROWS = orderCatalogData as readonly RawCatalogRow[];
+const RESULT_ROWS = resultsData as readonly RawResultRow[];
+const CATALOG_BY_ID = new Map(CATALOG_ROWS.map((r) => [r.id, r]));
+const RESULT_BY_ID = new Map(RESULT_ROWS.map((r) => [r.id, r]));
+const CATALOG_IDS_BY_RESULT_ID = new Map<string, string[]>();
+for (const row of CATALOG_ROWS) {
+  if (!row.resultId) continue;
+  const list = CATALOG_IDS_BY_RESULT_ID.get(row.resultId) ?? [];
+  list.push(row.id);
+  CATALOG_IDS_BY_RESULT_ID.set(row.resultId, list);
+}
+
+/** 嚴格以 order-catalog.json 查檢驗／影像項目，禁止字串前綴猜測。 */
+export function investigationByCatalogId(catalogId: string): InvestigationMeta | undefined {
+  const cat = CATALOG_BY_ID.get(catalogId);
+  if (!cat?.resultId) return undefined;
+  const res = RESULT_BY_ID.get(cat.resultId);
+  if (!res) return undefined;
+  return {
+    catalogId: cat.id,
+    resultId: res.id,
+    label: cat.label,
+    type: cat.type,
+    kind: res.kind,
+    analytes: res.items.map((item) => ({
+      id: item.id,
+      label: item.label,
+      unit: item.unit,
+      ref: item.ref,
+    })),
+  };
+}
+
+/** 由檢查 ID 查對應 resultId；未知項目回傳 null，不做字串替換推斷。 */
+export function resolveResultIdForInvestigation(catalogId: string): string | null {
+  return investigationByCatalogId(catalogId)?.resultId ?? null;
+}
+
+/**
+ * 舊版匯入遷移輔助：只喺 order-catalog.json 有唯一精確 resultId 對應時回傳 catalogId；
+ * 找不到或非唯一時一律回傳 null，不做字串前綴推斷。
+ */
+export function catalogIdForLegacyResultId(resultId: string): string | null {
+  const matches = CATALOG_IDS_BY_RESULT_ID.get(resultId);
+  if (matches?.length !== 1) return null;
+  return matches[0] ?? null;
+}
+
+/** 依選中的檢查 ID 查出實際分析項目（來自 results.json）。 */
+export function analytesForInvestigation(catalogId: string): readonly InvestigationAnalyte[] {
+  return investigationByCatalogId(catalogId)?.analytes ?? [];
 }
 
 export const DIAGNOSIS_PRESETS: readonly (Option & {
@@ -82,23 +174,37 @@ export const DIAGNOSIS_PRESETS: readonly (Option & {
   },
 ];
 
-export const WARD_OPTIONS: readonly Option[] = [
-  { id: 'MED', label: '內科病房 MED' },
-  { id: 'SURG', label: '外科病房 SURG' },
-  { id: 'AandE', label: '急症室 A&E' },
-  { id: 'ICU', label: '深切治療部 ICU' },
-];
+export const WARD_OPTIONS: readonly (Option & {
+  readonly phase: 1 | 2;
+  readonly isOpen: boolean;
+})[] = WARD_LIST.map((w) => ({
+  id: w.code,
+  label: w.phase === 1 ? `${w.zh} ${w.code}` : `${w.zh} ${w.code}（第二階段／尚未開放）`,
+  phase: w.phase,
+  isOpen: w.phase === 1,
+}));
 
 export const CODE_STATUS_OPTIONS: readonly Option[] = [
   { id: 'FULL', label: 'FULL（全力搶救）' },
-  { id: 'DNACPR', label: 'DNACPR' },
-  { id: 'LIMITED', label: 'LIMITED' },
+  { id: 'DNR', label: 'DNR（不作心肺復甦）' },
 ];
 
 export const COMPLEXITY_OPTIONS: readonly Option[] = [
-  { id: 'SIMPLE', label: '簡單' },
-  { id: 'STANDARD', label: '標準' },
-  { id: 'COMPLEX', label: '複雜' },
+  { id: 'SIMPLE', label: 'SIMPLE（簡單，參與病房比例）' },
+  { id: 'COMPLEX', label: 'COMPLEX（複雜，參與病房比例）' },
+  { id: 'SCENARIO', label: 'SCENARIO（固定劇本，不參與隨機生成）' },
+];
+
+export const SCENARIO_DIFFICULTY_OPTIONS: readonly Option[] = [
+  { id: 'BASIC', label: 'BASIC（基礎）' },
+  { id: 'INTERMEDIATE', label: 'INTERMEDIATE（進階）' },
+  { id: 'ADVANCED', label: 'ADVANCED（高階）' },
+];
+
+export const SEX_CONSTRAINT_OPTIONS: readonly Option[] = [
+  { id: '', label: '隨機（不限制性別）' },
+  { id: 'M', label: '限定男性（M）' },
+  { id: 'F', label: '限定女性（F）' },
 ];
 
 export const ALLERGY_CHIPS: readonly Option[] = [
@@ -204,6 +310,7 @@ export const OXYGEN_TARGETS: readonly Option[] = [
 export const VENTURI_OPTIONS: readonly Option[] = [
   { id: 'v24', label: '24%' },
   { id: 'v28', label: '28%' },
+  { id: 'v31', label: '31%' },
   { id: 'v35', label: '35%' },
   { id: 'v40', label: '40%' },
   { id: 'v60', label: '60%' },
@@ -214,6 +321,57 @@ export const HUMIDIFICATION_OPTIONS: readonly Option[] = [
   { id: 'bubble', label: 'Bubble' },
   { id: 'active', label: 'Active humidification' },
 ];
+
+const OXYGEN_TARGET_ALIASES: Readonly<Record<string, string>> = {
+  standard: 'standard_94_98',
+  standard_94_98: 'standard_94_98',
+  copd: 'copd_88_92',
+  copd_88_92: 'copd_88_92',
+  high: 'high_gt_95',
+  high_gt_95: 'high_gt_95',
+  full: 'full_100',
+  full_100: 'full_100',
+};
+
+const HUMIDIFICATION_ALIASES: Readonly<Record<string, string>> = {
+  none: 'none',
+  cold: 'bubble',
+  bubble: 'bubble',
+  heated: 'active',
+  active: 'active',
+};
+
+export function normalizeOxygenTargetId(raw: string): string | null {
+  return OXYGEN_TARGET_ALIASES[raw.trim()] ?? null;
+}
+
+export function normalizeHumidificationId(raw: string): string | null {
+  return HUMIDIFICATION_ALIASES[raw.trim()] ?? null;
+}
+
+const FLUID_SOLUTION_ALIASES: Readonly<Record<string, string>> = {
+  ns: 'ns',
+  'normal saline': 'ns',
+  '0.9% sodium chloride': 'ns',
+  '0.9% nacl': 'ns',
+  hartmann: 'lactated_ringer',
+  hartmanns: 'lactated_ringer',
+  "hartmann's": 'lactated_ringer',
+  rl: 'lactated_ringer',
+  lactated_ringer: 'lactated_ringer',
+  'lactated ringer': 'lactated_ringer',
+  "lactated ringer's": 'lactated_ringer',
+  'ringer lactate': 'lactated_ringer',
+  d5: 'd5',
+  '5% dextrose': 'd5',
+  half: 'half',
+  '2d1s': '2d1s',
+};
+
+export function normalizeFluidSolutionRef(raw: string): string {
+  const key = raw.trim().toLowerCase();
+  return FLUID_SOLUTION_ALIASES[key] ?? raw.trim();
+}
 
 export const FLUID_PRESETS: readonly {
   readonly solutionRef: string;
@@ -240,12 +398,12 @@ export const FLUID_PRESETS: readonly {
     displayLine: 'IV Normal Saline/NS 1000 mL bolus',
   },
   {
-    label: 'Hartmann 500 mL bolus',
-    solutionRef: 'hartmann',
+    label: "Lactated Ringer's (Hartmann's) 500 mL bolus",
+    solutionRef: 'lactated_ringer',
     route: 'IV',
     volumeMl: 500,
     frequencyOrBolus: 'bolus',
-    displayLine: 'IV Hartmann 500 mL bolus',
+    displayLine: "IV Lactated Ringer's (Hartmann's) 500 mL bolus",
   },
   {
     label: 'Maintenance NS 80 mL/h',
@@ -257,33 +415,83 @@ export const FLUID_PRESETS: readonly {
   },
 ];
 
+function buildLabOption(
+  catalogId: string,
+  zhLabel: string,
+  fallbackAnalyte: string,
+  fallbackUnit: string,
+) {
+  const meta = investigationByCatalogId(catalogId);
+  const firstAnalyte = meta?.analytes[0];
+  return {
+    id: catalogId,
+    label: zhLabel,
+    resultId: meta?.resultId ?? '',
+    analyte: firstAnalyte?.id ?? fallbackAnalyte,
+    unit: firstAnalyte?.unit ?? fallbackUnit,
+  } as const;
+}
+
 export const LAB_TEST_OPTIONS: readonly (Option & {
+  readonly resultId: string;
   readonly analyte: string;
   readonly unit: string;
 })[] = [
-  { id: 'lab.cbc', label: 'CBC / 全血細胞計數', analyte: 'wbc', unit: '×10⁹/L' },
-  { id: 'lab.rft', label: 'RFT / 腎功能', analyte: 'creat', unit: 'µmol/L' },
-  { id: 'lab.lft', label: 'LFT / 肝功能', analyte: 'alt', unit: 'U/L' },
-  { id: 'lab.crp', label: 'CRP', analyte: 'crp', unit: 'mg/L' },
-  { id: 'lab.abg', label: 'ABG / 動脈血氣', analyte: 'po2', unit: 'kPa' },
-  { id: 'lab.troponin', label: 'Troponin', analyte: 'tni', unit: 'ng/L' },
-  { id: 'lab.lactate', label: 'Lactate', analyte: 'lactate', unit: 'mmol/L' },
-  { id: 'lab.clotting', label: 'Clotting', analyte: 'inr', unit: '' },
-  { id: 'lab.ue', label: 'U&E', analyte: 'na', unit: 'mmol/L' },
-  { id: 'poct.glucose', label: 'POCT Glucose', analyte: 'glucose', unit: 'mmol/L' },
+  buildLabOption('lab.cbc', 'CBC / 全血細胞計數', 'wbc', '×10⁹/L'),
+  buildLabOption('lab.rft', 'RFT / 腎功能（Na/K/Urea/Creatinine）', 'creat', 'µmol/L'),
+  buildLabOption('lab.ue', 'U&E / 電解質與尿素（PENDING 臨床審核）', 'na', 'mmol/L'),
+  buildLabOption('lab.lft', 'LFT / 肝功能', 'alt', 'U/L'),
+  buildLabOption('lab.crp', 'CRP', 'crp', 'mg/L'),
+  buildLabOption('lab.abg', 'ABG / 動脈血氣', 'po2', 'kPa'),
+  buildLabOption('lab.troponin', 'Troponin', 'tni', 'ng/L'),
+  buildLabOption('lab.lactate', 'Lactate', 'lactate', 'mmol/L'),
+  buildLabOption('lab.clotting', 'Clotting', 'inr', ''),
+  buildLabOption('poct.glucose', 'POCT Glucose', 'glucose', 'mmol/L'),
 ];
 
-export const RADIOLOGY_OPTIONS: readonly Option[] = [
-  { id: 'img.cxr', label: 'Chest X-ray / 胸肺 X 光' },
-  { id: 'img.cxr.erect', label: 'Erect CXR' },
-  { id: 'img.ct.thorax', label: 'CT thorax' },
-  { id: 'img.ctpa', label: 'CTPA' },
-  { id: 'img.ct.brain', label: 'CT brain' },
-  { id: 'img.ct.abdomen', label: 'CT abdomen/pelvis' },
-  { id: 'img.us.abdomen', label: 'US abdomen' },
-  { id: 'img.echo', label: 'Echo TTE' },
-  { id: 'img.pocus', label: 'POCUS' },
-  { id: 'img.doppler.legs', label: 'Doppler legs (DVT)' },
+export const RADIOLOGY_OPTIONS: readonly (Option & { readonly resultId: string })[] = [
+  {
+    id: 'img.cxr',
+    label: 'Chest X-ray / 胸肺 X 光',
+    resultId: resolveResultIdForInvestigation('img.cxr') ?? '',
+  },
+  {
+    id: 'img.cxr.erect',
+    label: 'Erect CXR',
+    resultId: resolveResultIdForInvestigation('img.cxr.erect') ?? '',
+  },
+  {
+    id: 'img.ct.thorax',
+    label: 'CT thorax',
+    resultId: resolveResultIdForInvestigation('img.ct.thorax') ?? '',
+  },
+  { id: 'img.ctpa', label: 'CTPA', resultId: resolveResultIdForInvestigation('img.ctpa') ?? '' },
+  {
+    id: 'img.ct.brain',
+    label: 'CT brain',
+    resultId: resolveResultIdForInvestigation('img.ct.brain') ?? '',
+  },
+  {
+    id: 'img.ct.abdomen',
+    label: 'CT abdomen/pelvis',
+    resultId: resolveResultIdForInvestigation('img.ct.abdomen') ?? '',
+  },
+  {
+    id: 'img.us.abdomen',
+    label: 'US abdomen',
+    resultId: resolveResultIdForInvestigation('img.us.abdomen') ?? '',
+  },
+  {
+    id: 'img.echo',
+    label: 'Echo TTE',
+    resultId: resolveResultIdForInvestigation('img.echo') ?? '',
+  },
+  { id: 'img.pocus', label: 'POCUS', resultId: resolveResultIdForInvestigation('img.pocus') ?? '' },
+  {
+    id: 'img.doppler.legs',
+    label: 'Doppler legs (DVT)',
+    resultId: resolveResultIdForInvestigation('img.doppler.legs') ?? '',
+  },
 ];
 
 export const CXR_REPORT_PRESETS: readonly Option[] = [
@@ -308,19 +516,20 @@ export const CXR_REPORT_TEXT: Record<string, string> = {
     'Blunting of costophrenic angle; possible pleural effusion. Clinical correlation advised.',
 };
 
-/** 病房非重症 CAP 常用藥／類（可多選）。 */
-export const ABX_DRUG_OPTIONS: readonly Option[] = [
-  { id: 'ceftriaxone', label: 'Ceftriaxone' },
-  { id: 'cefotaxime', label: 'Cefotaxime' },
-  { id: 'amoxicillin-clavulanate', label: 'Amoxicillin-clavulanate' },
-  { id: 'class.iv_beta_lactam_cap_ward', label: '類：IV β-lactam（病房 CAP）' },
-  { id: 'doxycycline', label: 'Doxycycline' },
-  { id: 'azithromycin', label: 'Azithromycin' },
-  { id: 'clarithromycin', label: 'Clarithromycin' },
-  { id: 'class.macrolide', label: '類：Macrolide' },
-  { id: 'levofloxacin', label: 'Levofloxacin' },
-  { id: 'moxifloxacin', label: 'Moxifloxacin' },
-  { id: 'class.respiratory_fluoroquinolone', label: '類：Respiratory FQ' },
+/** 病房非重症 CAP 常用藥／類（可多選；全部標註待臨床審核，未自動啟用）。 */
+export const ABX_DRUG_OPTIONS: readonly (Option & {
+  readonly reviewStatus: 'PENDING_CLINICAL_REVIEW';
+})[] = [
+  ...ANTIBIOTIC_DRUG_ENTRIES.map((e) => ({
+    id: e.drugId,
+    label: `${e.drugId}（待臨床審核）`,
+    reviewStatus: 'PENDING_CLINICAL_REVIEW' as const,
+  })),
+  ...ANTIBIOTIC_CLASS_MAPPINGS.map((c) => ({
+    id: c.classRef,
+    label: `類：${c.labelZh}（待臨床審核）`,
+    reviewStatus: 'PENDING_CLINICAL_REVIEW' as const,
+  })),
 ];
 
 export const ABX_REGIMEN_PRESETS: readonly {

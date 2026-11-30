@@ -78,7 +78,7 @@ export function validateContent(raw: RawContent): ContentResult {
 
   if (issues.length > 0 || !configResult.success) return { ok: false, issues };
   const typedTables = tables as unknown as Tables;
-  issues.push(...validateCrossReferences(typedTables));
+  issues.push(...validateCrossReferences(typedTables, configResult.data));
   if (issues.length > 0) return { ok: false, issues };
   return { ok: true, content: { config: configResult.data, tables: typedTables } };
 }

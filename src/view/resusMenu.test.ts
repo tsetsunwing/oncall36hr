@@ -11,7 +11,10 @@ const CATALOG: Record<string, string> = {
   'qw.resus.ecg': 'ecg.12lead',
   'qw.resus.glucose': 'poct.glucose',
   'qw.resus.pocus': 'img.pocus',
-  'qw.resus.ct': 'proc.ct.noncontrast',
+  'qw.resus.ct.head': 'img.ct.brain',
+  'qw.resus.ct.chest': 'img.ct.thorax',
+  'qw.resus.ct.abdomen': 'img.ct.abdomen.noncontrast',
+  'qw.resus.ct.urinary': 'img.ct.kub',
   'qw.cpr': 'acls.cpr',
   'qw.resus.bvm': 'proc.bvm',
   'qw.intubation': 'proc.intubation',
@@ -45,7 +48,6 @@ const CATALOG: Record<string, string> = {
 
 const NEW_IDS = [
   'monitor.etco2',
-  'proc.ct.noncontrast',
   'proc.bvm',
   'proc.ventilation',
   'proc.ivio',
@@ -92,6 +94,26 @@ describe('搶救選單', () => {
     expect(tables['quick-words'].some((row) => row.id === 'qw.chesttube')).toBe(true);
     expect(tables['order-catalog'].some((row) => row.id === 'acls.terminate')).toBe(true);
     expect(tables['order-catalog'].some((row) => row.id === 'proc.chesttube')).toBe(true);
+  });
+
+  it('搶救選單列出目錄內每個部位的無對比劑 CT，並指向與一般選單相同的正式醫囑', () => {
+    const shown = new Map(
+      RESUS_MENU.flatMap((section): readonly { id: string }[] => section.items).map((item) => [
+        item.id,
+        item,
+      ]),
+    );
+    const noContrast = tables['order-catalog'].filter((row) => row.ctProtocol?.contrast === 'NONE');
+    const catalogParts = new Set(
+      tables['order-catalog'].flatMap((row) => (row.ctProtocol ? [row.ctProtocol.bodyPart] : [])),
+    );
+    expect(new Set(noContrast.map((row) => row.ctProtocol?.bodyPart))).toEqual(catalogParts);
+    const chipTargets = tables['quick-words']
+      .filter((word) => shown.has(word.id) && word.catalogId && word.id.startsWith('qw.resus.ct.'))
+      .map((word) => word.catalogId)
+      .sort();
+    expect(chipTargets).toEqual(noContrast.map((row) => row.id).sort());
+    expect(tables['order-catalog'].some((row) => row.id === 'proc.ct.noncontrast')).toBe(false);
   });
 
   it('新 order 冇劑量、冇報告句，Capnography 只開 EtCO2 波形', () => {

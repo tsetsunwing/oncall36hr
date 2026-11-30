@@ -17,6 +17,7 @@ export function createLazySaveService(): SaveService {
     load: async (slotId) => (await get()).load(slotId),
     list: async () => (await get()).list(),
     remove: async (slotId) => (await get()).remove(slotId),
+    pruneIncompatible: async () => (await get()).pruneIncompatible(),
     exportSlot: async (slotId) => (await get()).exportSlot(slotId),
     importManual: async (slot, json) => (await get()).importManual(slot, json),
   };

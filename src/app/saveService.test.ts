@@ -71,18 +71,45 @@ describe('save service (engine snapshot ↔ IndexedDB)', () => {
     await db.put('blobs', 'garbage', key);
     expect(await saves.load('manual-1')).toMatchObject({ ok: false, error: 'CHECKSUM_MISMATCH' });
     expect(await db.get('blobs', key!)).toBe('garbage');
+  });
 
-    const valid = await services();
-    await valid.repo.write({
+  it('discards a save from an older schema on load: slot cleared, clear error, nothing written back', async () => {
+    const { saves, repo } = await services();
+    await repo.write({
       target: { kind: 'MANUAL', slot: 1 },
       payload: '{"format":"dandu-save","appVersion":"x","state":{"schema":1}}',
       summary: { mode: 'DAY', gameTime: 0, difficulty: 'EASY', rank: 'HO', patientsActive: 0 },
       schema: 1,
       appVersion: 'x',
     });
-    const bad = await valid.saves.load('manual-1');
-    expect(bad).toMatchObject({ ok: false, error: 'INVALID_STATE' });
-    expect((await valid.repo.read('manual-1')).ok).toBe(true);
+    const bad = await saves.load('manual-1');
+    expect(bad).toMatchObject({ ok: false, error: 'SCHEMA_TOO_OLD', discarded: true });
+    expect(await repo.read('manual-1')).toMatchObject({ ok: false, reason: 'MISSING' });
+  });
+
+  it('prunes every old-schema slot at once and keeps current-version slots', async () => {
+    const { saves, repo } = await services();
+    await saves.save(engine.init(newGame), { kind: 'MANUAL', slot: 2 });
+    await repo.write({
+      target: { kind: 'MANUAL', slot: 1 },
+      payload: '{"format":"dandu-save","appVersion":"x","state":{"schema":18}}',
+      summary: { mode: 'DAY', gameTime: 0, difficulty: 'EASY', rank: 'HO', patientsActive: 0 },
+      schema: 18,
+      appVersion: 'x',
+    });
+    expect(await saves.pruneIncompatible()).toBe(1);
+    expect((await repo.read('manual-1')).ok).toBe(false);
+    expect((await repo.read('manual-2')).ok).toBe(true);
+  });
+
+  it('refuses to import an old-schema file and writes nothing', async () => {
+    const { saves, repo } = await services();
+    const result = await saves.importManual(
+      3,
+      '{"format":"dandu-save","appVersion":"x","state":{"schema":17}}',
+    );
+    expect(result).toMatchObject({ ok: false, error: 'SCHEMA_TOO_OLD' });
+    expect((await repo.read('manual-3')).ok).toBe(false);
   });
 });
 

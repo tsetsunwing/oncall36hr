@@ -3,7 +3,12 @@
  * serialize → deserialize → serialize 必須位元級一致（implementation-plan §16 M1 驗收）。
  * 所有失敗都以 Result 回傳，唔 throw，由呼叫方保留原槽（§12.1）。
  */
-import { CURRENT_SCHEMA, gameStateSchema, type GameState } from '../core/state';
+import {
+  CURRENT_SCHEMA,
+  MIN_SUPPORTED_SCHEMA,
+  gameStateSchema,
+  type GameState,
+} from '../core/state';
 import { migrateRawState, migrations, type MigrationRegistry, type RawState } from './migrations';
 
 export const SAVE_FORMAT = 'dandu-save';
@@ -51,6 +56,7 @@ export type DeserializeErrorCode =
   | 'INVALID_JSON'
   | 'BAD_FORMAT'
   | 'SCHEMA_MISSING'
+  | 'SCHEMA_TOO_OLD'
   | 'SCHEMA_TOO_NEW'
   | 'NO_MIGRATION'
   | 'MIGRATION_FAILED'
@@ -69,6 +75,8 @@ export function deserializeSnapshot(
   options: {
     registry?: MigrationRegistry;
     targetSchema?: number;
+    /** 低於此版本視為過舊並拒絕（預設 MIN_SUPPORTED_SCHEMA）。測試自訂遷移鏈時可調低。 */
+    minSchema?: number;
     validate?: (
       raw: RawState,
     ) => { success: true; data: GameState } | { success: false; message: string };
@@ -86,6 +94,15 @@ export function deserializeSnapshot(
   const appVersion = typeof parsed.appVersion === 'string' ? parsed.appVersion : 'unknown';
 
   const target = options.targetSchema ?? CURRENT_SCHEMA;
+  const minSchema = options.minSchema ?? MIN_SUPPORTED_SCHEMA;
+  const savedSchema = parsed.state.schema;
+  if (typeof savedSchema === 'number' && Number.isInteger(savedSchema) && savedSchema < minSchema) {
+    return {
+      ok: false,
+      code: 'SCHEMA_TOO_OLD',
+      message: `存檔 schema ${String(savedSchema)} 低於目前支援的最低版本 ${String(minSchema)}`,
+    };
+  }
   const migrated = migrateRawState(parsed.state, target, options.registry ?? migrations);
   if (!migrated.ok) return migrated;
 

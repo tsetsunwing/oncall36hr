@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WARD_CODE, OPEN_WARDS, WARD_CODES, WARD_LIST, wardLabel } from './wards';
+import consultDepartments from './data/consult-departments.json';
+import {
+  DEFAULT_WARD_CODE,
+  OPEN_WARDS,
+  WARD_CODES,
+  WARD_LIST,
+  WARD_TO_CONSULT_DEPT,
+  consultDeptForWard,
+  isWardCode,
+  isWardOpen,
+  wardLabel,
+  wardsForConsultDept,
+} from './wards';
 
 describe('病房清單', () => {
   it('52 個病房代碼，冇重複', () => {
@@ -32,5 +44,32 @@ describe('病房清單', () => {
   it('標籤係中英並列', () => {
     expect(wardLabel('MED')).toBe('內科病房 General Medicine Ward');
     expect(wardLabel('SRG')).toBe('外科病房 General Surgery Ward');
+  });
+
+  it('第二階段病房保留作未來擴展且清楚標示尚未開放', () => {
+    expect(isWardCode('SRG')).toBe(true);
+    expect(isWardCode('AED')).toBe(true);
+    expect(isWardCode('SURG')).toBe(false);
+    expect(isWardCode('AandE')).toBe(false);
+    expect(isWardOpen('MED')).toBe(true);
+    expect(isWardOpen('SRG')).toBe(true);
+    expect(isWardOpen('AED')).toBe(false);
+    expect(isWardOpen('CARD')).toBe(false);
+    const phase2 = WARD_LIST.filter((w) => w.phase === 2);
+    expect(phase2.length).toBe(50);
+    expect(phase2.every((w) => !isWardOpen(w.code))).toBe(true);
+  });
+
+  it('每個病房皆有顯式會診部門對照且目標部門存在', () => {
+    const deptIds = new Set((consultDepartments as { id: string }[]).map((d) => d.id));
+    expect(Object.keys(WARD_TO_CONSULT_DEPT).sort()).toEqual([...WARD_CODES].sort());
+    for (const [wardCode, deptId] of Object.entries(WARD_TO_CONSULT_DEPT)) {
+      if (deptId !== null) {
+        expect(deptIds.has(deptId), `${wardCode} -> ${deptId}`).toBe(true);
+      }
+    }
+    expect(consultDeptForWard('SRG')).toBe('SURGERY');
+    expect(consultDeptForWard('AED')).toBe('AED');
+    expect(wardsForConsultDept('SURGERY')).toContain('SRG');
   });
 });

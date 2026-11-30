@@ -136,6 +136,7 @@ describe('migration hook', () => {
     const result = deserializeSnapshot(JSON.stringify(v1), {
       registry,
       targetSchema: 2,
+      minSchema: 1,
       validate: accept,
     });
     expect(result).toMatchObject({ ok: true, migratedFrom: 1 });
@@ -144,7 +145,12 @@ describe('migration hook', () => {
 
   it('reports a missing step or a throwing step without losing the caller’s data', () => {
     expect(
-      deserializeSnapshot(JSON.stringify(v1), { registry: {}, targetSchema: 2, validate: accept }),
+      deserializeSnapshot(JSON.stringify(v1), {
+        registry: {},
+        targetSchema: 2,
+        minSchema: 1,
+        validate: accept,
+      }),
     ).toMatchObject({
       ok: false,
       code: 'NO_MIGRATION',
@@ -158,6 +164,7 @@ describe('migration hook', () => {
       deserializeSnapshot(JSON.stringify(v1), {
         registry: boom,
         targetSchema: 2,
+        minSchema: 1,
         validate: accept,
       }),
     ).toMatchObject({
@@ -174,41 +181,23 @@ describe('migration hook', () => {
     expect(gameStateSchema.safeParse(current.state).success).toBe(true);
   });
 
-  it('migrates a genuine schema-1 save (M1) to the current schema', () => {
-    const legacy = {
+  it('rejects a save older than the minimum supported schema as SCHEMA_TOO_OLD (no migration)', () => {
+    const old = {
       format: SAVE_FORMAT,
-      appVersion: '0.1.0-m1',
+      appVersion: '0.1.0-old',
       state: {
-        schema: 1,
-        seed: 'seed-A',
-        mode: 'NIGHT',
-        difficulty: 'MEDIUM',
-        playerRank: 'MO',
-        rng: JSON.parse(JSON.stringify(played().rng)) as unknown,
-        clock: { t: 45, frac: 0, speed: 1, cprSlow: false, phase: 'REGULAR' },
-        paused: null,
-        orders: {
-          o1: {
-            id: 'o1',
-            patientId: 'p1',
-            catalogId: 'lab.cbc',
-            createdAt: 0,
-            startsAt: 0,
-            completesAt: 300,
-            status: 'RUNNING',
-          },
-        },
-        counters: { order: 1, req: 0 },
-        scheduler: { nextSeq: 0, items: [] },
-        pendingAi: [],
+        ...(JSON.parse(serializeSnapshot(played(), 'x')) as { state: object }).state,
+        schema: CURRENT_SCHEMA - 1,
       },
     };
-    const result = deserializeSnapshot(JSON.stringify(legacy));
-    expect(result).toMatchObject({ ok: true, migratedFrom: 1 });
-    if (!result.ok) return;
-    expect(result.state.schema).toBe(CURRENT_SCHEMA);
-    expect(result.state.orders.o1).toMatchObject({ source: 'MANUAL', executor: null });
-    expect(result.state.patients).toEqual({});
-    expect(result.state.counters).toEqual({ order: 1, req: 0, line: 0, log: 0 });
+    expect(deserializeSnapshot(JSON.stringify(old))).toMatchObject({
+      ok: false,
+      code: 'SCHEMA_TOO_OLD',
+    });
+    const ancient = { ...old, state: { schema: 1 } };
+    expect(deserializeSnapshot(JSON.stringify(ancient))).toMatchObject({
+      ok: false,
+      code: 'SCHEMA_TOO_OLD',
+    });
   });
 });

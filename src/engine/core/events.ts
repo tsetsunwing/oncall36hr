@@ -43,6 +43,14 @@ export type CoreIntent =
         summary?: string;
         /** 外科引流位置。只有 proc.drain 使用，由玩家填寫。 */
         site?: string;
+        /** 結構化氧氣醫囑（設定目標、加濕、裝置）。 */
+        oxygen?: {
+          deviceId: string;
+          spo2TargetId: 'standard_94_98' | 'copd_88_92' | 'high_gt_95' | 'full_100';
+          spo2TargetRange: { low: number; high: number; exclusiveMin?: boolean | undefined };
+          humidificationId: 'none' | 'bubble' | 'active';
+          venturiFio2Pct?: number | undefined;
+        };
       };
     }
   | {
@@ -106,6 +114,8 @@ export type NoticeKind =
   | 'PATIENT_UNKNOWN'
   | 'PATIENT_AWAY'
   | 'CONTRAST_NOT_SCREENED'
+  | 'PATIENT_NOT_TRANSPORTABLE'
+  | 'ORDER_DUPLICATE'
   | 'NOT_AT_BED'
   | 'PLAYER_MOVING'
   | 'CALL_UNKNOWN'

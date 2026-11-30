@@ -122,6 +122,10 @@ export const caseTemplateSchema = z
         code: z.enum(['FULL', 'DNR']),
       })
       .strict(),
+    /** 可選病人年齡與性別約束（未填則隨機抽樣；嚴禁靜默放寬）。 */
+    ageMin: z.number().int().min(0).max(120).optional(),
+    ageMax: z.number().int().min(0).max(120).optional(),
+    sexConstraint: z.enum(['M', 'F']).optional(),
     presentingComplaint: z.string().min(1),
     /** 明確可公開的病史及診斷；與隱藏病例診斷分開。 */
     pastMedicalHistory: z.array(z.string().min(1)).optional(),
@@ -129,6 +133,8 @@ export const caseTemplateSchema = z
     /** 病人組生成用：簡單／複雜個案（T12 比例、T13 職級複雜度）；冇寫＝複雜 */
     /** SCENARIO：劇本式個案（例如心臟停頓），唔會被隨機病房生成揀中 */
     complexity: z.enum(['SIMPLE', 'COMPLEX', 'SCENARIO']).default('COMPLEX'),
+    /** 可選情境難度（BASIC / INTERMEDIATE / ADVANCED），與 complexity 獨立。 */
+    difficulty: z.enum(['BASIC', 'INTERMEDIATE', 'ADVANCED']).optional(),
     /** 邊啲病房會出呢個病例（病房代碼見 src/content/wards.ts）；開局只抽中你所屬病房嘅病例 */
     wards: z.array(z.string().min(1)).min(1).default(['MED']),
     allergies: z.array(id),
@@ -142,7 +148,16 @@ export const caseTemplateSchema = z
     /** M5：死亡證明預填嘅死因文字（虛構病例內容；死亡後先顯示） */
     deathCause: z.string().min(1).default('心臟停頓（死因待確認）'),
   })
-  .strict();
+  .strict()
+  .superRefine((row, ctx) => {
+    if (row.ageMin !== undefined && row.ageMax !== undefined && row.ageMin > row.ageMax) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ageMin'],
+        message: `ageMin（${String(row.ageMin)}）不可大於 ageMax（${String(row.ageMax)}）`,
+      });
+    }
+  });
 
 /** spec §11 全部 order 類型（X-ray／CT／ultrasound 各自一類；監測醫囑為 M3 加入） */
 export const ORDER_TYPES = [
@@ -169,6 +184,7 @@ export const ORDER_TYPES = [
 
 export const EXECUTOR_KINDS = ['NURSE', 'SUBORDINATE', 'PLAYER'] as const;
 export const REVIEW_STATUSES = ['PENDING_CLINICAL_REVIEW', 'REVIEWED'] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 export const SUNK_EFFECT_RULES = ['DISCARD', 'KEEP_PARTIAL'] as const;
 
 /**
@@ -179,6 +195,9 @@ export const SUNK_EFFECT_RULES = ['DISCARD', 'KEEP_PARTIAL'] as const;
  */
 export const ACLS_ACTIONS = ['CPR_START', 'RHYTHM_CHECK', 'DEFIB', 'DRUG', 'TERMINATE'] as const;
 export type AclsAction = (typeof ACLS_ACTIONS)[number];
+
+export const CT_BODY_PARTS = ['HEAD', 'CHEST', 'ABDOMEN_PELVIS', 'URINARY_TRACT'] as const;
+export const CT_CONTRAST = ['NONE', 'CONTRAST'] as const;
 
 export const orderCatalogEntrySchema = z
   .object({
@@ -196,6 +215,11 @@ export const orderCatalogEntrySchema = z
     leavesWardSec: z.number().int().min(0).optional(),
     /** 要先用「問對比劑過敏及懷孕」醫囑篩查過才可以落單。 */
     requiresContrastScreen: z.boolean().optional(),
+    /** 電腦掃描的部位與造影劑。只有 CT 類 order 可有；同一組合只可有一個目錄項目。 */
+    ctProtocol: z
+      .object({ bodyPart: z.enum(CT_BODY_PARTS), contrast: z.enum(CT_CONTRAST) })
+      .strict()
+      .optional(),
     cancelWhile: z.array(z.enum(['QUEUED', 'RUNNING'])),
     sunkEffectRule: z.enum(SUNK_EFFECT_RULES),
     pharmacyGate: z.boolean(),

@@ -16,6 +16,7 @@ export const EXAMPLE_CAP_WARD_PACK: CasePack = {
   patient: {
     codeStatus: 'FULL',
     complexity: 'COMPLEX',
+    difficulty: 'INTERMEDIATE',
     complaint: '發燒、咳嗽、氣促',
     allergies: ['penicillin'],
     symptomsInitial: ['氣促', '發冷', '咳嗽有痰'],
@@ -93,7 +94,8 @@ export const EXAMPLE_CAP_WARD_PACK: CasePack = {
   },
   labs: [
     {
-      testRef: 'res.cbc',
+      testRef: 'lab.cbc',
+      resultId: 'res.cbc',
       required: true,
       stateKey: 'INITIAL',
       analyte: 'wbc',
@@ -104,7 +106,8 @@ export const EXAMPLE_CAP_WARD_PACK: CasePack = {
   ],
   radiology: [
     {
-      studyRef: 'res.cxr',
+      studyRef: 'img.cxr',
+      resultId: 'res.cxr',
       required: true,
       stateKey: 'INITIAL',
       textReport: 'Right lower zone consolidation. No pleural effusion or pneumothorax.',
