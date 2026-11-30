@@ -839,6 +839,15 @@ function parseActionLine(
   const drugEntry = mentions
     .map((m) => byId.get(normalizePageId(m[1] ?? '')))
     .find((e): e is CatalogEntry => e?.kind === 'DRUG');
+  const drugMentions = mentions
+    .map((m) => byId.get(normalizePageId(m[1] ?? '')))
+    .filter((e): e is CatalogEntry => e?.kind === 'DRUG');
+  if (drugMentions.length > 1) {
+    report(
+      'error',
+      `一行有 ${String(drugMentions.length)} 個藥物提及（${drugMentions.map((e) => e.name).join('、')}）：一袋多成分的輸液醫囑尚未支援，轉換工具不會拆成兩張醫囑，也不會忽略其中一個成分；請待輸液格式確定後再填寫，或暫時只留一個藥物`,
+    );
+  }
   const parsed = parseDoseDetail(detail);
   const { dose, route, frequency } = parsed;
   if (drugEntry?.drug) {
