@@ -212,6 +212,27 @@ describe('notion-sync 病例 Case Scenarios', () => {
     expect(errorsOf(bad).join('\n')).toContain('疼痛分數 11 必須是 0–10');
   });
 
+  it('一行有兩個藥物提及（一袋多成分）尚未支援：報錯，不拆單也不靜默忽略其中一個', () => {
+    const kclId = '55555555555555555555555555555555';
+    const base = snapshot([
+      caseRow({
+        '初始｜選擇性處理': `${mention(NS_ID, 'Normal saline')} 1000 mL IV Q8H ${mention(kclId, 'Potassium chloride')}`,
+      }),
+    ]);
+    const withKcl = {
+      ...base,
+      drugCatalog: [
+        ...base.drugCatalog,
+        {
+          url: `https://www.notion.so/${kclId}`,
+          '藥物／輸液名稱': 'Potassium chloride',
+        },
+      ],
+    };
+    const plan = planNotionSync(withKcl, REFS);
+    expect(errorsOf(plan).join('\n')).toContain('一袋多成分的輸液醫囑尚未支援');
+  });
+
   it('化驗單位與目錄不符、名稱與目錄不完全相同均為錯誤（不模糊猜測）', () => {
     const row = caseRow({ '初始｜化驗': 'K+ 3.1 mg/dL\nTroponin 40 ng/L' });
     const plan = planNotionSync(snapshot([row]), REFS);
