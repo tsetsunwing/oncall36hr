@@ -1263,13 +1263,6 @@ function planCases(
     if (!phaseHasContent(phases.INITIAL)) err('初始｜症狀及徵象', '初始階段完全未填寫');
     if (phases.INITIAL.symptoms.length === 0) err('初始｜症狀及徵象', '初始階段未填症狀及徵象');
     if (phases.INITIAL.rhythm === '') err('初始｜心律', '初始階段未選心律');
-    if (phases.INITIAL.criticalActions.length > 0 && deadline === null) {
-      const reason =
-        '初始階段有關鍵處理但未填關鍵處理時限（小時）：遊戲無法決定何時由初始轉入惡化。沒有臨床依據請保留空白，此病例維持待確認；程式不會自行假設';
-      if (mapActivation(str(row, '遊戲啟用狀態')) === 'ACTIVE')
-        err('關鍵處理時限（小時）', `${reason}；ACTIVE 病例必須填寫`);
-      else warn('關鍵處理時限（小時）', reason);
-    }
     if (phaseHasContent(phases.WORSE) && phases.WORSE.criticalActions.length === 0) {
       warn('惡化｜關鍵處理（→穩定）', '有惡化階段內容但未填惡化關鍵處理；玩家將無法由惡化救返');
     }
