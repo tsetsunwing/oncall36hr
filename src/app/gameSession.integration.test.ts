@@ -52,6 +52,7 @@ const saves: SaveService = {
   load: vi.fn(() => Promise.resolve({ ok: false, error: 'MISSING', message: '' } as never)),
   list: vi.fn(() => Promise.resolve([])),
   remove: vi.fn(() => Promise.resolve()),
+  pruneIncompatible: vi.fn(() => Promise.resolve(0)),
   exportSlot: vi.fn(() =>
     Promise.resolve({ ok: false as const, error: 'MISSING' as const, message: '' }),
   ),

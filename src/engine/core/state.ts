@@ -18,7 +18,10 @@ import { emptyShift, shiftSchema } from '../shift/shiftState';
 import { emptyWard, wardStateSchema } from '../ward/wardTypes';
 import type { EngineConfig } from './config';
 
-export const CURRENT_SCHEMA = 18;
+export const CURRENT_SCHEMA = 19;
+
+/** 低於此版本的存檔不再支援，載入時丟棄（遊戲尚未正式推出，不遷移舊存檔）。 */
+export const MIN_SUPPORTED_SCHEMA = 19;
 
 export const MODES = ['DAY', 'NIGHT', 'ONCALL'] as const;
 export const DIFFICULTIES = ['EASY', 'MEDIUM', 'HARD'] as const;

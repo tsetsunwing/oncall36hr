@@ -82,7 +82,7 @@ type Boot =
   | { kind: 'loading' }
   | { kind: 'new' }
   | { kind: 'ready'; state: GameState; migrated: boolean }
-  | { kind: 'error'; code: string };
+  | { kind: 'error'; code: string; discarded: boolean };
 
 function useBoot(): Boot {
   const slot = hashParams(window.location.hash).get('slot');
@@ -96,7 +96,7 @@ function useBoot(): Boot {
         if (cancel) return;
         if (result.ok)
           setBoot({ kind: 'ready', state: result.state, migrated: result.migratedFrom !== null });
-        else setBoot({ kind: 'error', code: result.error });
+        else setBoot({ kind: 'error', code: result.error, discarded: result.discarded === true });
       });
     return () => {
       cancel = true;
@@ -105,13 +105,13 @@ function useBoot(): Boot {
   return boot;
 }
 
-function SaveLoadError({ code }: { code: string }) {
+function SaveLoadError({ code, discarded }: { code: string; discarded: boolean }) {
   const text = ui.saves.errors[code] ?? ui.saves.errors.UNKNOWN;
   return (
     <section className="page" aria-labelledby="save-error-heading" data-testid="save-load-error">
       <h1 id="save-error-heading">{ui.saves.loadFailed}</h1>
       <p role="alert">{text}</p>
-      <p>{ui.saves.loadFailedBody}</p>
+      <p>{discarded ? ui.saves.discardedOldOne : ui.saves.loadFailedBody}</p>
       <a className="button-link" href="#/">
         {ui.game.backToStart}
       </a>
@@ -188,7 +188,7 @@ export function GameScreen({ settings, devProxy }: GameScreenProps) {
       </p>
     );
   }
-  if (boot.kind === 'error') return <SaveLoadError code={boot.code} />;
+  if (boot.kind === 'error') return <SaveLoadError code={boot.code} discarded={boot.discarded} />;
   return (
     <LiveGame
       settings={settings}

@@ -113,6 +113,12 @@ export interface OrderCatalogRow {
   leavesWardSec?: number | undefined;
   /** 落單前要用對比劑篩查醫囑問過。 */
   requiresContrastScreen?: boolean | undefined;
+  ctProtocol?:
+    | {
+        bodyPart: 'HEAD' | 'CHEST' | 'ABDOMEN_PELVIS' | 'URINARY_TRACT';
+        contrast: 'NONE' | 'CONTRAST';
+      }
+    | undefined;
   cancelWhile: readonly ('QUEUED' | 'RUNNING')[];
   sunkEffectRule: 'DISCARD' | 'KEEP_PARTIAL';
   pharmacyGate: boolean;
@@ -249,6 +255,7 @@ export interface ResultRow {
   reviewStatus: ReviewStatus;
   items: readonly ResultItemRow[];
   textByState: Readonly<Record<string, { text: string; abnormal: boolean }>>;
+  sharedDefault?: 'PROTOTYPE' | 'DISABLED' | undefined;
   textByDiagnosis?:
     | Readonly<Record<string, Readonly<Record<string, { text: string; abnormal: boolean }>>>>
     | undefined;
@@ -262,6 +269,22 @@ export interface LabBaselineRow {
   ref: { low: number; high: number };
   typical: { M: number; F: number };
   elderlyDelta: number;
+}
+
+export interface CaseResultRow {
+  id: string;
+  caseTemplateId: string;
+  resultId: string;
+  kind: 'ANALYTE' | 'TEXT';
+  analyte: string | null;
+  value: number | null;
+  unit: string | null;
+  text: string | null;
+  abnormal: boolean | null;
+  state: string;
+  activation: 'INACTIVE' | 'ACTIVE';
+  reviewStatus: ReviewStatus;
+  note: string;
 }
 
 export interface LabEffectRow {
@@ -723,6 +746,7 @@ export interface EngineTables {
   results: readonly ResultRow[];
   'lab-baselines': readonly LabBaselineRow[];
   'lab-effects': readonly LabEffectRow[];
+  'case-results': readonly CaseResultRow[];
   consequences: readonly ConsequenceRow[];
   'difficulty-profiles': readonly DifficultyProfileRow[];
   'rank-complexity': readonly RankComplexityRow[];
@@ -762,6 +786,7 @@ export const EMPTY_TABLES: EngineTables = {
   results: [],
   'lab-baselines': [],
   'lab-effects': [],
+  'case-results': [],
   consequences: [],
   'difficulty-profiles': [],
   'rank-complexity': [],

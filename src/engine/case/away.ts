@@ -14,6 +14,8 @@ export interface AwayState {
 }
 
 export function awayOf(state: GameState, patientId: string, ctx: EngineContext): AwayState | null {
+  // 心臟停頓即時召回：病人回到牀邊接受搶救，唔會困在放射科。
+  if (state.resus[patientId]?.status === 'ARREST') return null;
   let away: AwayState | null = null;
   for (const order of Object.values(state.orders)) {
     if (order.patientId !== patientId || order.status !== 'RUNNING') continue;

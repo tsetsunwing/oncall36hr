@@ -393,7 +393,11 @@
     "pharmacyGate": false,
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "leavesWardSec": 1800
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "CHEST",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "img.us.abdomen",
@@ -941,20 +945,6 @@
     "reviewStatus": "PENDING_CLINICAL_REVIEW"
   },
   {
-    "id": "proc.ct.noncontrast",
-    "type": "PROCEDURE",
-    "label": "Non-Contrast CT Scan",
-    "aliases": ["Non-Contrast CT Scan"],
-    "executors": ["NURSE"],
-    "fixedDurationSec": 0,
-    "setsFlags": [],
-    "cancelWhile": ["QUEUED", "RUNNING"],
-    "sunkEffectRule": "DISCARD",
-    "pharmacyGate": false,
-    "nurseGate": "NEVER",
-    "reviewStatus": "PENDING_CLINICAL_REVIEW"
-  },
-  {
     "id": "proc.bvm",
     "type": "PROCEDURE",
     "label": "Bag-Valve-Mask (BVM) Ventilation",
@@ -1419,7 +1409,11 @@
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
     "resultId": "res.ctpa",
     "leavesWardSec": 1800,
-    "requiresContrastScreen": true
+    "requiresContrastScreen": true,
+    "ctProtocol": {
+      "bodyPart": "CHEST",
+      "contrast": "CONTRAST"
+    }
   },
   {
     "id": "img.ct.abdomen",
@@ -1436,7 +1430,31 @@
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
     "resultId": "res.ct.abdomen",
     "leavesWardSec": 1800,
-    "requiresContrastScreen": true
+    "requiresContrastScreen": true,
+    "ctProtocol": {
+      "bodyPart": "ABDOMEN_PELVIS",
+      "contrast": "CONTRAST"
+    }
+  },
+  {
+    "id": "img.ct.abdomen.noncontrast",
+    "type": "CT",
+    "label": "CT abdomen and pelvis (non-contrast)",
+    "aliases": ["ct abdomen non-contrast", "non-contrast ct abdomen", "Non-Contrast CT Abdomen"],
+    "executors": ["NURSE"],
+    "fixedDurationSec": 1800,
+    "setsFlags": [],
+    "cancelWhile": ["QUEUED", "RUNNING"],
+    "sunkEffectRule": "DISCARD",
+    "pharmacyGate": false,
+    "nurseGate": "NEVER",
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "resultId": "res.ct.abdomen.noncontrast",
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "ABDOMEN_PELVIS",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "lab.clotting",
@@ -2598,7 +2616,11 @@
     "pharmacyGate": false,
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "leavesWardSec": 1800
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "HEAD",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "img.ct.kub",
@@ -2614,7 +2636,11 @@
     "pharmacyGate": false,
     "nurseGate": "NEVER",
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "leavesWardSec": 1800
+    "leavesWardSec": 1800,
+    "ctProtocol": {
+      "bodyPart": "URINARY_TRACT",
+      "contrast": "NONE"
+    }
   },
   {
     "id": "img.mri.spine",

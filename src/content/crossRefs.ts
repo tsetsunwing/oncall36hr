@@ -1,4 +1,5 @@
 /** T-F 內容驗證：交叉引用檢查（implementation-plan §15）。只讀 data，唔含遊戲邏輯。 */
+import { validateCaseResults } from './caseResultRefs';
 import type { GameConfig } from './schema/config';
 import type { ContentIssue } from './schema/issues';
 import { ENDING_REASONS, ROUND_CATEGORIES, SELF_CARE_IDS } from './schema/m6Tables';
@@ -111,6 +112,15 @@ export function validateCrossReferences(tables: Tables, config?: GameConfig): Co
     if (RESULT_TYPES.includes(entry.type) && !entry.resultId) {
       add('order-catalog', `${at}.resultId`, `${entry.type} 類 order 必須有 resultId`);
     }
+    if (entry.ctProtocol && entry.type !== 'CT') {
+      add('order-catalog', `${at}.ctProtocol`, '只有 CT 類 order 可以有 ctProtocol');
+    }
+    if (entry.type === 'CT' && !entry.ctProtocol) {
+      add('order-catalog', `${at}.ctProtocol`, 'CT 類 order 必須註明部位與造影劑（ctProtocol）');
+    }
+    if (entry.ctProtocol?.contrast === 'CONTRAST' && !entry.requiresContrastScreen) {
+      add('order-catalog', `${at}.requiresContrastScreen`, '用造影劑的 CT 必須要求造影劑篩查');
+    }
     if (entry.acls) {
       if (entry.pharmacyGate || entry.nurseGate !== 'NEVER') {
         add(
@@ -136,6 +146,26 @@ export function validateCrossReferences(tables: Tables, config?: GameConfig): Co
       add('order-catalog', `${at}.pharmacyGate`, '只有 DRUG 先經藥房把關');
     }
   });
+
+  const ctProtocolOwners = new Map<string, string>();
+  for (const entry of tables['order-catalog']) {
+    if (!entry.ctProtocol) continue;
+    const key = `${entry.ctProtocol.bodyPart}|${entry.ctProtocol.contrast}`;
+    const owner = ctProtocolOwners.get(key);
+    if (owner) {
+      add('order-catalog', entry.id, `CT 部位與造影劑組合 ${key} 已由 ${owner} 使用`);
+    }
+    ctProtocolOwners.set(key, entry.id);
+  }
+
+  const ctParts = new Set(
+    tables['order-catalog'].flatMap((row) => (row.ctProtocol ? [row.ctProtocol.bodyPart] : [])),
+  );
+  for (const part of ctParts) {
+    if (!ctProtocolOwners.has(`${part}|NONE`)) {
+      add('order-catalog', '(根)', `CT 部位 ${part} 沒有不用造影劑的項目，搶救選單無法列出`);
+    }
+  }
 
   tables.results.forEach((result, i) => {
     for (const [j, item] of result.items.entries()) {
@@ -244,6 +274,7 @@ export function validateCrossReferences(tables: Tables, config?: GameConfig): Co
   validateShift(tables, add);
   validateScoring(tables, add);
   validateClinicalAlignments(tables, add);
+  validateCaseResults(tables, add);
 
   return issues;
 }
@@ -296,10 +327,18 @@ function validateClinicalAlignments(
         add('formulary', entry.formularyId, `formulary ${entry.formularyId} 對應 catalogId 不符`);
       }
       if (!cat) {
-        add('order-catalog', entry.catalogId, `抗生素對照缺少 order-catalog 條目：${entry.catalogId}`);
+        add(
+          'order-catalog',
+          entry.catalogId,
+          `抗生素對照缺少 order-catalog 條目：${entry.catalogId}`,
+        );
       }
       if (!treatmentIds.has(entry.treatmentDrugId)) {
-        add('treatment-drugs', entry.treatmentDrugId, `抗生素對照缺少 treatment-drugs 條目：${entry.treatmentDrugId}`);
+        add(
+          'treatment-drugs',
+          entry.treatmentDrugId,
+          `抗生素對照缺少 treatment-drugs 條目：${entry.treatmentDrugId}`,
+        );
       }
     }
     const knownDrugs = new Set(ANTIBIOTIC_DRUG_ENTRIES.map((e) => e.drugId));

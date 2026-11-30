@@ -11,6 +11,7 @@ import {
   rhythmSchema,
   trajectorySchema,
 } from './m2Tables';
+import { caseResultSchema } from './caseResultTables';
 import { consequenceSchema, labBaselineSchema, labEffectSchema, resultSchema } from './m3Tables';
 import {
   callOrSbarSchema,
@@ -44,6 +45,7 @@ export const TABLE_NAMES = [
   'results',
   'lab-baselines',
   'lab-effects',
+  'case-results',
   'rhythms',
   'acls-transitions',
   'mews',
@@ -99,6 +101,7 @@ export const tableSchemas = {
   results: z.array(resultSchema),
   'lab-baselines': z.array(labBaselineSchema),
   'lab-effects': z.array(labEffectSchema),
+  'case-results': z.array(caseResultSchema),
   rhythms: z.array(rhythmSchema),
   'acls-transitions': z.array(aclsTransitionSchema),
   mews: z.array(mewsSchema),

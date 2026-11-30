@@ -409,10 +409,31 @@
     "chipGroup": "resus"
   },
   {
-    "id": "qw.resus.ct",
-    "aliases": ["Non-Contrast CT Scan"],
-    "catalogId": "proc.ct.noncontrast",
-    "chipLabel": "無對比劑電腦掃描 Non-Contrast CT Scan",
+    "id": "qw.resus.ct.head",
+    "aliases": ["Non-Contrast CT Head"],
+    "catalogId": "img.ct.brain",
+    "chipLabel": "無對比劑電腦掃描 腦部 Non-Contrast CT Head",
+    "chipGroup": "resus"
+  },
+  {
+    "id": "qw.resus.ct.chest",
+    "aliases": ["Non-Contrast CT Chest"],
+    "catalogId": "img.ct.thorax",
+    "chipLabel": "無對比劑電腦掃描 胸部 Non-Contrast CT Chest",
+    "chipGroup": "resus"
+  },
+  {
+    "id": "qw.resus.ct.abdomen",
+    "aliases": ["Non-Contrast CT Abdomen and Pelvis"],
+    "catalogId": "img.ct.abdomen.noncontrast",
+    "chipLabel": "無對比劑電腦掃描 腹部及盆腔 Non-Contrast CT Abdomen and Pelvis",
+    "chipGroup": "resus"
+  },
+  {
+    "id": "qw.resus.ct.urinary",
+    "aliases": ["Non-Contrast CT KUB"],
+    "catalogId": "img.ct.kub",
+    "chipLabel": "無對比劑電腦掃描 泌尿道 (KUB) Non-Contrast CT Urinary Tract (KUB)",
     "chipGroup": "resus"
   },
   {

@@ -130,12 +130,12 @@ describe('case pack codec', () => {
     expect(resolveResultIdForInvestigation('lab.unknown_xyz')).toBeNull();
     expect(catalogIdForLegacyResultId('res.cbc')).toBe('lab.cbc');
 
-    const rftCatalog = (orderCatalogData as { id: string; aliases: string[]; resultId?: string }[]).find(
-      (r) => r.id === 'lab.rft',
-    );
-    const ueCatalog = (orderCatalogData as { id: string; aliases: string[]; resultId?: string }[]).find(
-      (r) => r.id === 'lab.ue',
-    );
+    const rftCatalog = (
+      orderCatalogData as { id: string; aliases: string[]; resultId?: string }[]
+    ).find((r) => r.id === 'lab.rft');
+    const ueCatalog = (
+      orderCatalogData as { id: string; aliases: string[]; resultId?: string }[]
+    ).find((r) => r.id === 'lab.ue');
     expect(rftCatalog?.resultId).toBe('res.rft');
     expect(ueCatalog?.resultId).toBe('res.ue');
     const rftAliases = new Set((rftCatalog?.aliases ?? []).map((a) => a.toLowerCase()));
@@ -236,9 +236,9 @@ describe('case pack codec', () => {
       'ADVANCED',
     ]);
     expect(WARD_OPTIONS.filter((w) => w.isOpen).map((w) => w.id)).toEqual(['MED', 'SRG']);
-    expect(WARD_OPTIONS.some((w) => w.id === 'AED' && !w.isOpen && w.label.includes('尚未開放'))).toBe(
-      true,
-    );
+    expect(
+      WARD_OPTIONS.some((w) => w.id === 'AED' && !w.isOpen && w.label.includes('尚未開放')),
+    ).toBe(true);
 
     const missing6 = [
       'cefotaxime',
@@ -249,9 +249,9 @@ describe('case pack codec', () => {
       'moxifloxacin',
     ];
     for (const id of missing6) {
-      const form = (formularyData as { id: string; typicalDose: unknown; reviewStatus: string }[]).find(
-        (f) => f.id === id,
-      );
+      const form = (
+        formularyData as { id: string; typicalDose: unknown; reviewStatus: string }[]
+      ).find((f) => f.id === id);
       expect(form?.typicalDose, id).toBeNull();
       expect(form?.reviewStatus, id).toBe('PENDING_CLINICAL_REVIEW');
     }

@@ -50,10 +50,18 @@ const reportSchema = z
           valueText: z.string(),
           refText: z.string(),
           flag: z.enum(['H', 'L']).nullable(),
+          /** 數值來源：個案指定、共用原型規則，或資料不足（不顯示數值）。 */
+          basis: z.enum(['CASE', 'SHARED', 'INSUFFICIENT']),
         })
         .strict(),
     ),
     text: z.string().nullable(),
+    /** 報告文字來源；NONE＝沒有可用報告。化驗報告為 null。 */
+    source: z
+      .enum(['CASE_STATE', 'CASE_GENERAL', 'SHARED_DIAGNOSIS', 'SHARED_DEFAULT', 'NONE'])
+      .nullable(),
+    /** 採樣／拍攝完成的時間。 */
+    sampledAt: z.number().int().min(0),
     reviewStatus: z.enum(['PENDING_CLINICAL_REVIEW', 'REVIEWED']),
   })
   .strict();

@@ -415,7 +415,12 @@ export const FLUID_PRESETS: readonly {
   },
 ];
 
-function buildLabOption(catalogId: string, zhLabel: string, fallbackAnalyte: string, fallbackUnit: string) {
+function buildLabOption(
+  catalogId: string,
+  zhLabel: string,
+  fallbackAnalyte: string,
+  fallbackUnit: string,
+) {
   const meta = investigationByCatalogId(catalogId);
   const firstAnalyte = meta?.analytes[0];
   return {
@@ -445,16 +450,48 @@ export const LAB_TEST_OPTIONS: readonly (Option & {
 ];
 
 export const RADIOLOGY_OPTIONS: readonly (Option & { readonly resultId: string })[] = [
-  { id: 'img.cxr', label: 'Chest X-ray / 胸肺 X 光', resultId: resolveResultIdForInvestigation('img.cxr') ?? '' },
-  { id: 'img.cxr.erect', label: 'Erect CXR', resultId: resolveResultIdForInvestigation('img.cxr.erect') ?? '' },
-  { id: 'img.ct.thorax', label: 'CT thorax', resultId: resolveResultIdForInvestigation('img.ct.thorax') ?? '' },
+  {
+    id: 'img.cxr',
+    label: 'Chest X-ray / 胸肺 X 光',
+    resultId: resolveResultIdForInvestigation('img.cxr') ?? '',
+  },
+  {
+    id: 'img.cxr.erect',
+    label: 'Erect CXR',
+    resultId: resolveResultIdForInvestigation('img.cxr.erect') ?? '',
+  },
+  {
+    id: 'img.ct.thorax',
+    label: 'CT thorax',
+    resultId: resolveResultIdForInvestigation('img.ct.thorax') ?? '',
+  },
   { id: 'img.ctpa', label: 'CTPA', resultId: resolveResultIdForInvestigation('img.ctpa') ?? '' },
-  { id: 'img.ct.brain', label: 'CT brain', resultId: resolveResultIdForInvestigation('img.ct.brain') ?? '' },
-  { id: 'img.ct.abdomen', label: 'CT abdomen/pelvis', resultId: resolveResultIdForInvestigation('img.ct.abdomen') ?? '' },
-  { id: 'img.us.abdomen', label: 'US abdomen', resultId: resolveResultIdForInvestigation('img.us.abdomen') ?? '' },
-  { id: 'img.echo', label: 'Echo TTE', resultId: resolveResultIdForInvestigation('img.echo') ?? '' },
+  {
+    id: 'img.ct.brain',
+    label: 'CT brain',
+    resultId: resolveResultIdForInvestigation('img.ct.brain') ?? '',
+  },
+  {
+    id: 'img.ct.abdomen',
+    label: 'CT abdomen/pelvis',
+    resultId: resolveResultIdForInvestigation('img.ct.abdomen') ?? '',
+  },
+  {
+    id: 'img.us.abdomen',
+    label: 'US abdomen',
+    resultId: resolveResultIdForInvestigation('img.us.abdomen') ?? '',
+  },
+  {
+    id: 'img.echo',
+    label: 'Echo TTE',
+    resultId: resolveResultIdForInvestigation('img.echo') ?? '',
+  },
   { id: 'img.pocus', label: 'POCUS', resultId: resolveResultIdForInvestigation('img.pocus') ?? '' },
-  { id: 'img.doppler.legs', label: 'Doppler legs (DVT)', resultId: resolveResultIdForInvestigation('img.doppler.legs') ?? '' },
+  {
+    id: 'img.doppler.legs',
+    label: 'Doppler legs (DVT)',
+    resultId: resolveResultIdForInvestigation('img.doppler.legs') ?? '',
+  },
 ];
 
 export const CXR_REPORT_PRESETS: readonly Option[] = [
@@ -480,7 +517,9 @@ export const CXR_REPORT_TEXT: Record<string, string> = {
 };
 
 /** 病房非重症 CAP 常用藥／類（可多選；全部標註待臨床審核，未自動啟用）。 */
-export const ABX_DRUG_OPTIONS: readonly (Option & { readonly reviewStatus: 'PENDING_CLINICAL_REVIEW' })[] = [
+export const ABX_DRUG_OPTIONS: readonly (Option & {
+  readonly reviewStatus: 'PENDING_CLINICAL_REVIEW';
+})[] = [
   ...ANTIBIOTIC_DRUG_ENTRIES.map((e) => ({
     id: e.drugId,
     label: `${e.drugId}（待臨床審核）`,

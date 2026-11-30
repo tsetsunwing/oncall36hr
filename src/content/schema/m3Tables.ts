@@ -58,6 +58,11 @@ export const resultSchema = z
     note: z.string(),
     items: z.array(resultItemSchema),
     textByState: z.record(z.string().min(1), resultTextSchema),
+    /**
+     * REPORT：textByState 內的 '*' 是否可當作沒有診斷規則時的共用預設文字。
+     * DISABLED＝只保留作參考，引擎不使用；沒有個案文字或診斷規則時顯示「未有可用報告」。
+     */
+    sharedDefault: z.enum(['PROTOTYPE', 'DISABLED']).optional(),
     /** 按診斷 id 再細分報告文字；'*' ＝ 該診斷任何狀態 */
     textByDiagnosis: z
       .record(z.string().min(1), z.record(z.string().min(1), resultTextSchema))

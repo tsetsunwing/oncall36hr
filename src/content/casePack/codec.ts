@@ -21,7 +21,9 @@ const DEFAULT_ADULT_AGE_MAX = 90;
 function validateCodeStatus(raw: string, sourceLabel: string): 'FULL' | 'DNR' {
   const val = raw.trim();
   if (!VALID_CODE_STATUS.has(val)) {
-    throw new Error(`${sourceLabel}：無效 code_status「${val || '(空)'}」，只允許 FULL 或 DNR（已移除 LIMITED/DNACPR）`);
+    throw new Error(
+      `${sourceLabel}：無效 code_status「${val || '(空)'}」，只允許 FULL 或 DNR（已移除 LIMITED/DNACPR）`,
+    );
   }
   return val as 'FULL' | 'DNR';
 }
@@ -29,7 +31,9 @@ function validateCodeStatus(raw: string, sourceLabel: string): 'FULL' | 'DNR' {
 function validateComplexity(raw: string, sourceLabel: string): 'SIMPLE' | 'COMPLEX' | 'SCENARIO' {
   const val = raw.trim();
   if (!VALID_COMPLEXITY.has(val)) {
-    throw new Error(`${sourceLabel}：無效 complexity「${val || '(空)'}」，只允許 SIMPLE / COMPLEX / SCENARIO`);
+    throw new Error(
+      `${sourceLabel}：無效 complexity「${val || '(空)'}」，只允許 SIMPLE / COMPLEX / SCENARIO`,
+    );
   }
   return val as 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
 }
@@ -41,7 +45,9 @@ function validateDifficulty(
   if (raw == null || raw.trim() === '') return undefined;
   const val = raw.trim();
   if (!VALID_DIFFICULTY.has(val)) {
-    throw new Error(`${sourceLabel}：無效 difficulty「${val}」，只允許 BASIC / INTERMEDIATE / ADVANCED`);
+    throw new Error(
+      `${sourceLabel}：無效 difficulty「${val}」，只允許 BASIC / INTERMEDIATE / ADVANCED`,
+    );
   }
   return val as 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
 }
@@ -64,12 +70,10 @@ function validateDemographicConstraints(
 ): { ageMin?: number; ageMax?: number; sexConstraint?: 'M' | 'F' } {
   const parseAgeBound = (val: unknown, field: string): number | undefined => {
     if (val === undefined || val === null || val === '') return undefined;
-    const rawStr =
-      typeof val === 'number' || typeof val === 'string' ? String(val).trim() : '';
+    const rawStr = typeof val === 'number' || typeof val === 'string' ? String(val).trim() : '';
     const n = typeof val === 'number' ? val : rawStr === '' ? Number.NaN : Number(rawStr);
     if (!Number.isInteger(n) || n < 0 || n > 120) {
-      const display =
-        typeof val === 'number' || typeof val === 'string' ? String(val) : typeof val;
+      const display = typeof val === 'number' || typeof val === 'string' ? String(val) : typeof val;
       throw new Error(`${sourceLabel}：${field} 必須為 0 至 120 之間的整數，收到「${display}」`);
     }
     return n;
@@ -113,10 +117,15 @@ function resolveLabRef(rawRef: string, sourceLabel: string): { testRef: string; 
     const meta = investigationByCatalogId(migrated);
     if (meta) return { testRef: meta.catalogId, resultId: meta.resultId };
   }
-  throw new Error(`${sourceLabel}：未知檢驗項目「${trimmed || '(空)'}」（須為 order-catalog.json 內有效檢查 ID）`);
+  throw new Error(
+    `${sourceLabel}：未知檢驗項目「${trimmed || '(空)'}」（須為 order-catalog.json 內有效檢查 ID）`,
+  );
 }
 
-function resolveRadiologyRef(rawRef: string, sourceLabel: string): { studyRef: string; resultId: string } {
+function resolveRadiologyRef(
+  rawRef: string,
+  sourceLabel: string,
+): { studyRef: string; resultId: string } {
   const trimmed = rawRef.trim();
   const direct = investigationByCatalogId(trimmed);
   if (direct) return { studyRef: direct.catalogId, resultId: direct.resultId };
@@ -125,7 +134,9 @@ function resolveRadiologyRef(rawRef: string, sourceLabel: string): { studyRef: s
     const meta = investigationByCatalogId(migrated);
     if (meta) return { studyRef: meta.catalogId, resultId: meta.resultId };
   }
-  throw new Error(`${sourceLabel}：未知影像檢查「${trimmed || '(空)'}」（須為 order-catalog.json 內有效檢查 ID）`);
+  throw new Error(
+    `${sourceLabel}：未知影像檢查「${trimmed || '(空)'}」（須為 order-catalog.json 內有效檢查 ID）`,
+  );
 }
 
 export const CASE_PACK_CSV_FILES = [
@@ -500,7 +511,10 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
     .map((r, idx) => ({ r, line: idx + 2 }))
     .filter(({ r }) => cell(r, 'case_id') === caseId)
     .map(({ r, line }) => {
-      const resolved = resolveRadiologyRef(cell(r, 'study_ref'), `case-pack-radiology.csv 第 ${line} 行`);
+      const resolved = resolveRadiologyRef(
+        cell(r, 'study_ref'),
+        `case-pack-radiology.csv 第 ${line} 行`,
+      );
       return {
         studyRef: resolved.studyRef,
         resultId: resolved.resultId,
@@ -699,9 +713,7 @@ export function casePackFromJson(text: string): CasePack {
     typeof record.patient === 'object' && record.patient !== null
       ? (record.patient as Record<string, unknown>)
       : undefined;
-  const cleanedPatient = stripLegacyDemographics(
-    rawPatient as CasePack['patient'] | undefined,
-  );
+  const cleanedPatient = stripLegacyDemographics(rawPatient as CasePack['patient'] | undefined);
   const codeStatus = validateCodeStatus(
     rawPatient ? strField(rawPatient, 'codeStatus') : '',
     srcLabel,
@@ -733,12 +745,13 @@ export function casePackFromJson(text: string): CasePack {
     };
   });
 
-  const rawRad = Array.isArray(record.radiology)
-    ? (record.radiology as CasePack['radiology'])
-    : [];
+  const rawRad = Array.isArray(record.radiology) ? (record.radiology as CasePack['radiology']) : [];
   const radiology = rawRad.map((r, idx) => {
     const rRec = r as unknown as Record<string, unknown>;
-    const resolved = resolveRadiologyRef(strField(rRec, 'studyRef'), `${srcLabel} radiology[${idx}]`);
+    const resolved = resolveRadiologyRef(
+      strField(rRec, 'studyRef'),
+      `${srcLabel} radiology[${idx}]`,
+    );
     return {
       ...r,
       studyRef: resolved.studyRef,
@@ -785,7 +798,7 @@ export function casePackFromJson(text: string): CasePack {
   const normalizedOxygen: CasePack['treatment']['oxygen'] =
     rawOx && spo2TargetId
       ? {
-          ...(typed.treatment.oxygen),
+          ...typed.treatment.oxygen,
           spo2TargetId,
           ...(humidificationId ? { humidificationId } : {}),
         }

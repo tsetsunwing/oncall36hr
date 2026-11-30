@@ -196,6 +196,9 @@ export const SUNK_EFFECT_RULES = ['DISCARD', 'KEEP_PARTIAL'] as const;
 export const ACLS_ACTIONS = ['CPR_START', 'RHYTHM_CHECK', 'DEFIB', 'DRUG', 'TERMINATE'] as const;
 export type AclsAction = (typeof ACLS_ACTIONS)[number];
 
+export const CT_BODY_PARTS = ['HEAD', 'CHEST', 'ABDOMEN_PELVIS', 'URINARY_TRACT'] as const;
+export const CT_CONTRAST = ['NONE', 'CONTRAST'] as const;
+
 export const orderCatalogEntrySchema = z
   .object({
     id,
@@ -212,6 +215,11 @@ export const orderCatalogEntrySchema = z
     leavesWardSec: z.number().int().min(0).optional(),
     /** 要先用「問對比劑過敏及懷孕」醫囑篩查過才可以落單。 */
     requiresContrastScreen: z.boolean().optional(),
+    /** 電腦掃描的部位與造影劑。只有 CT 類 order 可有；同一組合只可有一個目錄項目。 */
+    ctProtocol: z
+      .object({ bodyPart: z.enum(CT_BODY_PARTS), contrast: z.enum(CT_CONTRAST) })
+      .strict()
+      .optional(),
     cancelWhile: z.array(z.enum(['QUEUED', 'RUNNING'])),
     sunkEffectRule: z.enum(SUNK_EFFECT_RULES),
     pharmacyGate: z.boolean(),

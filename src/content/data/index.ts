@@ -21,6 +21,7 @@ import rankBehaviour from './rank-behaviour.json';
 import rankComplexity from './rank-complexity.json';
 import labBaselines from './lab-baselines.json';
 import labEffects from './lab-effects.json';
+import caseResults from './case-results.json';
 import results from './results.json';
 import rhythms from './rhythms.json';
 import roundsTopics from './rounds-topics.json';
@@ -68,6 +69,7 @@ export const rawContent: RawContent = {
     results: results,
     'lab-baselines': labBaselines,
     'lab-effects': labEffects,
+    'case-results': caseResults,
     rhythms: rhythms,
     'rounds-topics': roundsTopics,
     'required-actions': requiredActions,

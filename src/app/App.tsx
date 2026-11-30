@@ -37,6 +37,8 @@ export function App() {
 
   const refreshSlots = useCallback(async () => {
     try {
+      const discarded = await saves.pruneIncompatible();
+      if (discarded > 0) setSaveMessage(ui.saves.discardedOld(discarded));
       setSlots(await saves.list());
     } catch {
       setSlots([]);

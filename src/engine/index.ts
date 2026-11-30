@@ -57,6 +57,7 @@ export {
 } from './core/rng';
 export {
   CURRENT_SCHEMA,
+  MIN_SUPPORTED_SCHEMA,
   DIFFICULTIES,
   MODES,
   PLAYER_RANKS,
@@ -124,6 +125,18 @@ export type { PatientReport } from './case/patient';
 export { bedsideModule } from './bedside/bedside';
 export { caseModule } from './case/caseModule';
 export { composeOrderLabel } from './orders/label';
+export {
+  CT_BODY_PART_LABELS,
+  CT_CONTRAST_LABELS,
+  listCtProtocols,
+  resolveCtOrder,
+  supportedCtProtocols,
+  type CtBodyPart,
+  type CtContrast,
+  type CtProtocolEntry,
+  type CtResolution,
+} from './orders/ctProtocol';
+export { INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from './results/sample';
 export {
   OXYGEN_DEVICES,
   OXYGEN_HUMIDIFICATION_IDS,

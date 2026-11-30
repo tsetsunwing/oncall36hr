@@ -18,6 +18,42 @@ export const oxygenOrderMetaSchema = z
   })
   .strict();
 
+export const SAMPLE_LAB_SOURCES = ['CASE_STATE', 'CASE_GENERAL', 'SHARED'] as const;
+export const SAMPLE_TEXT_SOURCES = [
+  'CASE_STATE',
+  'CASE_GENERAL',
+  'SHARED_DIAGNOSIS',
+  'SHARED_DEFAULT',
+] as const;
+
+/**
+ * 採樣／拍攝完成當刻凍結的結果內容。報告出來時只讀這份快照，
+ * 不再讀病人當時的狀態或治療修飾值，所以採樣後才做的治療只影響之後的樣本。
+ */
+export const sampleSnapshotSchema = z
+  .object({
+    sampledAt: z.number().int().min(0),
+    state: z.string().min(1),
+    /** 化驗項目 id → 已套用治療修飾值的數值。沒有可用數值的項目不在此列（報告顯示資料不足）。 */
+    labs: z.record(
+      z.string().min(1),
+      z.object({ value: z.number(), source: z.enum(SAMPLE_LAB_SOURCES) }).strict(),
+    ),
+    /** 報告文字範本（未解析 token）。null＝沒有可用報告。 */
+    text: z
+      .object({
+        source: z.enum(SAMPLE_TEXT_SOURCES),
+        template: z.string().min(1),
+        abnormal: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    tokens: z.record(z.string(), z.string()),
+  })
+  .strict();
+
+export type SampleSnapshot = z.infer<typeof sampleSnapshotSchema>;
+
 export const ORDER_STATUSES = [
   'PENDING_PARSE',
   'GATED',
@@ -150,6 +186,8 @@ export const orderSchema = z
     resultStatus: z.enum(['PENDING', 'REPORTED']).nullable(),
     /** 採樣當刻嘅 case FSM 狀態：報告內容按呢個狀態查 T7（報告出嚟時病情可能已變） */
     sampledState: z.string().nullable(),
+    /** 採樣完成時寫入；報告只讀這份快照。尚未採樣為 undefined。 */
+    sampleSnapshot: sampleSnapshotSchema.optional(),
     gate: gateRecordSchema.nullable(),
   })
   .strict();
