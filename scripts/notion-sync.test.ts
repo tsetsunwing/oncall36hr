@@ -113,6 +113,13 @@ function snapshot(cases: NotionRow[], rounds: NotionRow[] = []): NotionSnapshotB
         途徑: '["IV"]',
       },
     ],
+    actionCatalog: [
+      {
+        url: 'https://www.notion.so/99999999999999999999999999999999',
+        處理名稱: 'Vital signs',
+        處理類別: '監測 Monitoring',
+      },
+    ],
   };
 }
 
@@ -169,7 +176,7 @@ describe('notion-sync 病例 Case Scenarios', () => {
     expect(errors).toContain('不是 wards.ts 內的病房代碼');
   });
 
-  it('化驗單位與目錄不符為錯誤；對應不到目錄只係警告', () => {
+  it('化驗單位與目錄不符為錯誤；對應不到目錄只是警告', () => {
     const row = caseRow({ '初始｜化驗': 'K+ 3.1 mg/dL\nTroponin 40 ng/L' });
     const plan = planNotionSync(snapshot([row]), REFS);
     expect(errorsOf(plan).join('\n')).toContain('單位「mg/dL」與 Lab 目錄單位「mmol/L」不符');
@@ -325,7 +332,7 @@ describe('notion-sync 目錄', () => {
 });
 
 describe('notion-sync 輸出', () => {
-  it('有錯誤時拒絕寫入；無錯誤時寫入五個候選檔', () => {
+  it('有錯誤時拒絕寫入；無錯誤時寫入六個候選檔', () => {
     const bad = planNotionSync(snapshot([caseRow({ 主訴: '' })]), REFS);
     const outBad = makeTmpDir();
     expect(
@@ -354,17 +361,19 @@ describe('notion-sync 輸出', () => {
       'lab-catalog.candidate.json',
       'radio-catalog.candidate.json',
       'drug-catalog.candidate.json',
+      'action-catalog.candidate.json',
     ]) {
       expect(JSON.parse(readFileSync(join(out, file), 'utf8'))).toBeInstanceOf(Array);
     }
   });
 
-  it('loadSnapshotFromDir 讀取五個快照檔', () => {
+  it('loadSnapshotFromDir 讀取六個快照檔', () => {
     const dir = makeTmpDir();
     const bundle = snapshot([caseRow()], [roundRow()]);
     const files: Record<string, readonly NotionRow[]> = {
       '02_case_scenarios.json': bundle.cases,
       '03_round_questions.json': bundle.rounds,
+      '12_action_catalog.json': bundle.actionCatalog,
       '09_drug_catalog.json': bundle.drugCatalog,
       '10_lab_catalog.json': bundle.labCatalog,
       '11_radio_catalog.json': bundle.radioCatalog,
@@ -376,5 +385,144 @@ describe('notion-sync 輸出', () => {
     expect(loaded.cases).toHaveLength(1);
     expect(loaded.rounds).toHaveLength(1);
     expect(planNotionSync(loaded, REFS).cases).toHaveLength(1);
+  });
+});
+
+const NS_ID = '44444444444444444444444444444444';
+const VITALS_ID = '99999999999999999999999999999999';
+const mention = (id: string, label: string): string =>
+  `<mention url="https://app.notion.com/p/${id}">${label}</mention>`;
+
+describe('notion-sync @ 提及（關鍵／選擇性處理）', () => {
+  it('rows 模式匯出：提及以頁面 id 精確對應，<br /> 分行，其後文字為劑量同途徑', () => {
+    const row = caseRow({
+      '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} 500 mL IV<br />${mention(VITALS_ID, 'Vital signs')}`,
+      '初始｜選擇性處理': mention(VITALS_ID, 'Vital signs'),
+    });
+    const plan = planNotionSync(snapshot([row]), REFS);
+    expect(errorsOf(plan)).toEqual([]);
+    const [saline, vitalsAction] = plan.cases[0]?.phases.INITIAL.criticalActions ?? [];
+    expect(saline?.viaMention).toBe(true);
+    expect(saline?.catalog).toEqual([{ kind: 'DRUG', name: 'Normal saline', pageId: NS_ID }]);
+    expect(saline?.dose).toEqual({ value: 500, unit: 'mL' });
+    expect(saline?.route).toBe('IV');
+    expect(vitalsAction?.catalog[0]).toEqual({
+      kind: 'ACTION',
+      name: 'Vital signs',
+      pageId: VITALS_ID,
+    });
+    expect(plan.cases[0]?.phases.INITIAL.optionalActions).toHaveLength(1);
+  });
+
+  it('@ 提及目錄以外的頁面為錯誤', () => {
+    const row = caseRow({
+      '初始｜關鍵處理（→治療中）': mention('abcdefabcdefabcdefabcdefabcdefab', 'Mystery'),
+    });
+    expect(errorsOf(planNotionSync(snapshot([row]), REFS)).join('\n')).toContain(
+      '不在 Drug／Action／Lab／Radio 目錄內',
+    );
+  });
+
+  it('藥物劑量超出範圍、單位不符或途徑不在目錄為錯誤', () => {
+    const run = (detail: string): string =>
+      errorsOf(
+        planNotionSync(
+          snapshot([
+            caseRow({
+              '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} ${detail}`,
+            }),
+          ]),
+          REFS,
+        ),
+      ).join('\n');
+    expect(run('5000 mL IV')).toContain('超出目錄單次劑量範圍');
+    expect(run('500 mg IV')).toContain('劑量單位');
+    expect(run('500 mL PO')).toContain('途徑「PO」不在 Drug 目錄途徑');
+    expect(run('0.5 L IV')).not.toContain('超出');
+  });
+
+  it('沒有 @ 提及只是警告，並提示改用 @', () => {
+    const plan = planNotionSync(snapshot([caseRow()]), REFS);
+    const warnings = plan.issues.filter((i) => i.severity === 'warning').map((i) => i.reason);
+    expect(warnings.join('\n')).toContain('未用 @ 提及目錄頁面');
+    expect(plan.cases[0]?.phases.INITIAL.criticalActions[0]?.viaMention).toBe(false);
+  });
+});
+
+describe('notion-sync 化驗／影像關聯欄與文字結果交叉檢查', () => {
+  const PANEL_ID = 'dddddddddddddddddddddddddddddddd';
+  const LAB_K = '11111111111111111111111111111111';
+  const CXR = '33333333333333333333333333333333';
+
+  function withPanel(): NotionSnapshotBundle {
+    const base = snapshot([]);
+    return {
+      ...base,
+      labCatalog: [
+        { url: `https://www.notion.so/${PANEL_ID}`, 檢查名稱: 'U&E' },
+        {
+          ...base.labCatalog[0],
+          所屬組合: `["https://www.notion.so/${PANEL_ID}"]`,
+        },
+        base.labCatalog[1] ?? {},
+      ],
+    };
+  }
+
+  it('選取組合或單項後，其成分結果通過；未選取的檢查結果為錯誤', () => {
+    const bundle = withPanel();
+    const ok = caseRow({
+      '初始｜化驗項目': `["https://www.notion.so/${PANEL_ID}"]`,
+      '初始｜化驗': 'K+ 3.1 mmol/L',
+      '初始｜影像項目': `["https://www.notion.so/${CXR}"]`,
+    });
+    const okPlan = planNotionSync({ ...bundle, cases: [ok] }, REFS);
+    expect(errorsOf(okPlan)).toEqual([]);
+    expect(okPlan.cases[0]?.phases.INITIAL.labTests.map((t) => t.name)).toEqual(['U&E']);
+    expect(okPlan.cases[0]?.phases.INITIAL.imagingTests.map((t) => t.name)).toEqual(['CXR']);
+
+    const bad = caseRow({
+      '初始｜化驗項目': `["https://www.notion.so/${PANEL_ID}"]`,
+      '初始｜化驗': 'K+ 3.1 mmol/L\nHb 110 g/dL',
+      '初始｜影像項目': `["https://www.notion.so/${CXR}"]`,
+      '初始｜影像及檢查': 'CXR：肺水腫',
+    });
+    const badErrors = errorsOf(planNotionSync({ ...bundle, cases: [bad] }, REFS)).join('\n');
+    expect(badErrors).toContain('化驗結果「Hb」不屬於');
+    expect(badErrors).not.toContain('影像報告');
+  });
+
+  it('影像報告不屬於已選取的影像項目為錯誤；選取後但未填報告為警告', () => {
+    const bundle = snapshot([]);
+    const wrongRadio = {
+      ...bundle,
+      radioCatalog: [
+        ...bundle.radioCatalog,
+        { url: 'https://www.notion.so/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee', 檢查名稱: 'CT head' },
+      ],
+    };
+    const row = caseRow({
+      '初始｜影像項目': '["https://www.notion.so/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"]',
+      '初始｜影像及檢查': 'CXR：無明顯異常',
+    });
+    const plan = planNotionSync({ ...wrongRadio, cases: [row] }, REFS);
+    expect(errorsOf(plan).join('\n')).toContain('影像報告「CXR」不屬於');
+    expect(plan.issues.map((i) => i.reason).join('\n')).toContain(
+      '已選取影像項目但未填報告：CT head',
+    );
+  });
+
+  it('有結果文字但未選取項目只是警告；關聯到錯誤目錄為錯誤', () => {
+    const plan = planNotionSync(snapshot([caseRow()]), REFS);
+    expect(errorsOf(plan)).toEqual([]);
+    expect(plan.issues.map((i) => i.reason).join('\n')).toContain('但未選取化驗項目');
+
+    const wrong = caseRow({
+      '初始｜化驗項目': `["https://www.notion.so/${CXR}"]`,
+      '初始｜影像項目': `["https://www.notion.so/${LAB_K}"]`,
+    });
+    const errors = errorsOf(planNotionSync(snapshot([wrong]), REFS)).join('\n');
+    expect(errors).toContain('不在 Lab 目錄內');
+    expect(errors).toContain('不在 Radio 目錄內');
   });
 });

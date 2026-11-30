@@ -52,6 +52,7 @@ export interface NotionSnapshotBundle {
   readonly drugCatalog: readonly NotionRow[];
   readonly labCatalog: readonly NotionRow[];
   readonly radioCatalog: readonly NotionRow[];
+  readonly actionCatalog: readonly NotionRow[];
 }
 
 export interface GameReferenceData {
@@ -61,7 +62,7 @@ export interface GameReferenceData {
 
 export type PhaseId = 'INITIAL' | 'STABILISING' | 'STABLE' | 'WORSE';
 export type VitalKey = 'sbp' | 'dbp' | 'hr' | 'rr' | 'spo2' | 'temp';
-export type CatalogKind = 'DRUG' | 'LAB' | 'RADIO';
+export type CatalogKind = 'DRUG' | 'LAB' | 'RADIO' | 'ACTION';
 
 export interface VitalRange {
   readonly min: number | null;
@@ -74,9 +75,20 @@ export interface CatalogMatch {
   readonly pageId: string;
 }
 
+export interface ActionDose {
+  readonly value: number;
+  readonly unit: string;
+}
+
 export interface ActionCandidate {
   readonly text: string;
+  /** 提及之後的文字，例如劑量及途徑（「500 mL IV」）。 */
+  readonly detail: string;
+  /** true＝用 Notion @ 提及目錄頁面（以頁面 id 精確對應）；false＝只靠名稱估計。 */
+  readonly viaMention: boolean;
   readonly catalog: readonly CatalogMatch[];
+  readonly dose: ActionDose | null;
+  readonly route: string;
 }
 
 export interface LabValueCandidate {
@@ -102,7 +114,11 @@ export interface PhaseCandidate {
   readonly avpu: string;
   readonly pain: number | null;
   readonly symptoms: readonly string[];
+  /** 「X｜化驗項目」關聯欄選取的化驗（遊戲要執行的檢查）。 */
+  readonly labTests: readonly CatalogMatch[];
   readonly labs: readonly LabValueCandidate[];
+  /** 「X｜影像項目」關聯欄選取的影像／檢查。 */
+  readonly imagingTests: readonly CatalogMatch[];
   readonly imaging: readonly ImagingCandidate[];
   readonly criticalActions: readonly ActionCandidate[];
   readonly optionalActions: readonly ActionCandidate[];
@@ -188,6 +204,14 @@ export interface RadioCatalogCandidate {
   readonly activation: 'INACTIVE' | 'ACTIVE';
 }
 
+export interface ActionCatalogCandidate {
+  readonly pageId: string;
+  readonly name: string;
+  readonly category: string;
+  readonly review: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
+  readonly activation: 'INACTIVE' | 'ACTIVE';
+}
+
 export interface DrugCatalogCandidate {
   readonly pageId: string;
   readonly name: string;
@@ -210,6 +234,7 @@ export interface NotionSyncPlan {
   readonly labs: readonly LabCatalogCandidate[];
   readonly radios: readonly RadioCatalogCandidate[];
   readonly drugs: readonly DrugCatalogCandidate[];
+  readonly actions: readonly ActionCatalogCandidate[];
   readonly summary: readonly string[];
 }
 
@@ -218,6 +243,7 @@ const DB_ROUNDS = '巡房題 Round Questions';
 const DB_LAB = 'Lab｜化驗檢查目錄';
 const DB_RADIO = 'Radio｜影像及其他檢查目錄';
 const DB_DRUG = 'Drug｜藥物及輸液目錄';
+const DB_ACTION = 'Action｜處理及護理目錄';
 
 const PHASES: readonly {
   readonly id: PhaseId;
@@ -309,9 +335,24 @@ function rowId(row: NotionRow): string {
   return normalizePageId(row.id ?? row.url ?? '');
 }
 
-function str(row: NotionRow, key: string): string {
+const MENTION_TAG = /<mention\s+url="([^"]+)"[^>]*?(?:\/>|>([^<]*)<\/mention>)/gu;
+
+/** rows 模式用 `<br />` 表示換行，並以反斜線跳脫 Markdown 符號。 */
+function unescapeRich(raw: string): string {
+  return raw.replace(/<br\s*\/?>/giu, '\n').replace(/\\([\\_*~`[\]|])/gu, '$1');
+}
+
+/** 保留 `<mention>` 標籤的原文（用來讀取 @ 提及）。 */
+function rawRich(row: NotionRow, key: string): string {
   const value = row[key];
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === 'string' ? unescapeRich(value).trim() : '';
+}
+
+/** 純文字：提及只留標籤文字。 */
+function str(row: NotionRow, key: string): string {
+  return rawRich(row, key)
+    .replace(MENTION_TAG, (_m, _url, label) => String(label ?? ''))
+    .trim();
 }
 
 function num(row: NotionRow, key: string): number | null {
@@ -426,6 +467,14 @@ interface CatalogEntry {
   readonly pageId: string;
   readonly keys: readonly string[];
   readonly unit: string;
+  /** 化驗：所屬組合頁面 id */
+  readonly panelOfIds?: readonly string[];
+  readonly drug?: {
+    readonly doseUnit: string;
+    readonly doseMin: number | null;
+    readonly doseMax: number | null;
+    readonly routes: readonly string[];
+  };
 }
 
 function buildCatalogIndex(snapshot: NotionSnapshotBundle): CatalogEntry[] {
@@ -441,6 +490,23 @@ function buildCatalogIndex(snapshot: NotionSnapshotBundle): CatalogEntry[] {
         .map(normalizeName)
         .filter((k) => k.length >= 2),
       unit: '',
+      drug: {
+        doseUnit: str(row, '劑量單位'),
+        doseMin: num(row, '單次劑量下限'),
+        doseMax: num(row, '單次劑量上限'),
+        routes: multiSelect(row, '途徑'),
+      },
+    });
+  }
+  for (const row of snapshot.actionCatalog) {
+    const name = str(row, '處理名稱');
+    if (name === '') continue;
+    entries.push({
+      kind: 'ACTION',
+      name,
+      pageId: rowId(row),
+      keys: [name].map(normalizeName).filter((k) => k.length >= 2),
+      unit: '',
     });
   }
   for (const row of snapshot.labCatalog) {
@@ -455,6 +521,7 @@ function buildCatalogIndex(snapshot: NotionSnapshotBundle): CatalogEntry[] {
         .map(normalizeName)
         .filter((k) => k.length >= 1),
       unit: str(row, '單位'),
+      panelOfIds: extractRelationIds(row['所屬組合']),
     });
   }
   for (const row of snapshot.radioCatalog) {
@@ -564,10 +631,129 @@ function parseImagingLine(
   return { text, name, report: reportText, catalog: entry ? toMatch(entry) : null };
 }
 
+const DOSE_UNITS: Readonly<Record<string, { unit: string; factor: number }>> = {
+  mg: { unit: 'mg', factor: 1 },
+  g: { unit: 'mg', factor: 1000 },
+  microgram: { unit: 'microgram', factor: 1 },
+  mcg: { unit: 'microgram', factor: 1 },
+  µg: { unit: 'microgram', factor: 1 },
+  ml: { unit: 'mL', factor: 1 },
+  l: { unit: 'mL', factor: 1000 },
+  mmol: { unit: 'mmol', factor: 1 },
+  unit: { unit: 'unit', factor: 1 },
+  units: { unit: 'unit', factor: 1 },
+  iu: { unit: 'unit', factor: 1 },
+};
+
+const ROUTE_TOKENS: readonly string[] = ['IV infusion', 'IV', 'IM', 'SC', 'SL', 'PO', 'NEB', 'IO'];
+
+/** 「500 mL IV」→ 劑量（換算至目錄單位）同途徑。 */
+export function parseDoseDetail(detail: string): { dose: ActionDose | null; route: string } {
+  const doseMatch = /(\d+(?:\.\d+)?)\s*(microgram|mcg|µg|mg|g|ml|l|mmol|units?|iu)\b/iu.exec(
+    detail,
+  );
+  let dose: ActionDose | null = null;
+  if (doseMatch?.[1] && doseMatch[2]) {
+    const conv = DOSE_UNITS[doseMatch[2].toLowerCase()];
+    if (conv) dose = { value: Number(doseMatch[1]) * conv.factor, unit: conv.unit };
+  }
+  const upper = detail.toUpperCase();
+  const route = ROUTE_TOKENS.find((r) =>
+    new RegExp(`(?:^|[^A-Z])${r.toUpperCase()}(?:$|[^A-Z])`, 'u').test(upper),
+  );
+  return { dose, route: route ?? '' };
+}
+
+function parseActionLine(
+  line: string,
+  byId: ReadonlyMap<string, CatalogEntry>,
+  index: readonly CatalogEntry[],
+  report: (severity: NotionIssueSeverity, reason: string) => void,
+): ActionCandidate {
+  const mentions = [...line.matchAll(MENTION_TAG)];
+  const text = line.replace(MENTION_TAG, (_m, _url, label) => String(label ?? '')).trim();
+  const detail = line.replace(MENTION_TAG, '').replace(/\s+/gu, ' ').trim();
+  if (mentions.length === 0) {
+    const catalog = matchActionToCatalog(text, index);
+    report(
+      'warning',
+      catalog.length === 0
+        ? `處理「${text}」未用 @ 提及目錄頁面，亦對應不到任何目錄（請 @ 提及 Drug／Action 目錄頁面）`
+        : `處理「${text}」未用 @ 提及目錄頁面，只靠名稱估計對應；請改用 @ 提及以精確對應遊戲`,
+    );
+    return { text, detail: '', viaMention: false, catalog, dose: null, route: '' };
+  }
+  const catalog: CatalogMatch[] = [];
+  for (const mention of mentions) {
+    const id = normalizePageId(mention[1] ?? '');
+    const entry = byId.get(id);
+    if (!entry) {
+      report(
+        'error',
+        `@ 提及的頁面「${mention[2] ?? id}」不在 Drug／Action／Lab／Radio 目錄內，無法對應遊戲`,
+      );
+      continue;
+    }
+    catalog.push(toMatch(entry));
+  }
+  const drugEntry = mentions
+    .map((m) => byId.get(normalizePageId(m[1] ?? '')))
+    .find((e): e is CatalogEntry => e?.kind === 'DRUG');
+  const { dose, route } = parseDoseDetail(detail);
+  if (drugEntry?.drug) {
+    const d = drugEntry.drug;
+    if (!dose) {
+      report('warning', `藥物「${drugEntry.name}」未填劑量（例：${drugEntry.name} 40 mg IV）`);
+    } else {
+      if (d.doseUnit !== '' && d.doseUnit !== dose.unit) {
+        report(
+          'error',
+          `「${drugEntry.name}」劑量單位「${dose.unit}」與 Drug 目錄劑量單位「${d.doseUnit}」不一致`,
+        );
+      } else if (
+        (d.doseMin !== null && dose.value < d.doseMin) ||
+        (d.doseMax !== null && dose.value > d.doseMax)
+      ) {
+        report(
+          'error',
+          `「${drugEntry.name}」劑量 ${String(dose.value)} ${dose.unit} 超出目錄單次劑量範圍 ${String(d.doseMin ?? '—')}–${String(d.doseMax ?? '—')}`,
+        );
+      }
+    }
+    if (route !== '' && d.routes.length > 0 && !d.routes.includes(route)) {
+      report(
+        'error',
+        `「${drugEntry.name}」途徑「${route}」不在 Drug 目錄途徑 ${d.routes.join('／')}`,
+      );
+    }
+  }
+  return { text, detail, viaMention: true, catalog, dose, route };
+}
+
+function selectedTests(
+  row: NotionRow,
+  field: string,
+  kind: CatalogKind,
+  byId: ReadonlyMap<string, CatalogEntry>,
+  report: (severity: NotionIssueSeverity, field: string, reason: string) => void,
+): CatalogEntry[] {
+  const out: CatalogEntry[] = [];
+  for (const id of extractRelationIds(row[field])) {
+    const entry = byId.get(id);
+    if (entry?.kind !== kind) {
+      report('error', field, `關聯頁面 ${id} 不在 ${kind === 'LAB' ? 'Lab' : 'Radio'} 目錄內`);
+      continue;
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
 function readPhase(
   row: NotionRow,
   phase: (typeof PHASES)[number],
   index: readonly CatalogEntry[],
+  byId: ReadonlyMap<string, CatalogEntry>,
   report: (severity: NotionIssueSeverity, field: string, reason: string) => void,
 ): PhaseCandidate {
   const vitals = {} as Record<VitalKey, VitalRange>;
@@ -599,28 +785,95 @@ function readPhase(
   if (pain !== null && (pain < 0 || pain > 10)) {
     report('error', `${phase.prefix}｜疼痛 0–10`, `疼痛分數 ${String(pain)} 必須係 0–10`);
   }
-  const labs = parseLines(str(row, `${phase.prefix}｜化驗`)).map((line) =>
+  const labField = `${phase.prefix}｜化驗`;
+  const imgField = `${phase.prefix}｜影像及檢查`;
+  const labTestEntries = selectedTests(row, `${phase.prefix}｜化驗項目`, 'LAB', byId, report);
+  const imgTestEntries = selectedTests(row, `${phase.prefix}｜影像項目`, 'RADIO', byId, report);
+  const labs = parseLines(str(row, labField)).map((line) =>
     parseLabLine(line, index, (severity, reason) => {
-      report(severity, `${phase.prefix}｜化驗`, reason);
+      report(severity, labField, reason);
     }),
   );
-  const imaging = parseLines(str(row, `${phase.prefix}｜影像及檢查`)).map((line) =>
+  const imaging = parseLines(str(row, imgField)).map((line) =>
     parseImagingLine(line, index, (severity, reason) => {
-      report(severity, `${phase.prefix}｜影像及檢查`, reason);
+      report(severity, imgField, reason);
     }),
   );
-  const actions = (field: string): ActionCandidate[] =>
-    parseLines(str(row, field)).map((text) => {
-      const catalog = matchActionToCatalog(text, index);
-      if (catalog.length === 0) {
+
+  const labIds = new Set(labTestEntries.map((e) => e.pageId));
+  if (labTestEntries.length === 0 && labs.length > 0) {
+    report(
+      'warning',
+      `${phase.prefix}｜化驗項目`,
+      `已填化驗數值但未選取化驗項目；請在「${phase.prefix}｜化驗項目」選取要做的檢查，遊戲才知道要執行哪一項`,
+    );
+  } else {
+    for (const lab of labs) {
+      if (!lab.catalog) continue;
+      const entry = byId.get(lab.catalog.pageId);
+      const covered =
+        labIds.has(lab.catalog.pageId) || (entry?.panelOfIds ?? []).some((id) => labIds.has(id));
+      if (!covered) {
         report(
-          'warning',
-          field,
-          `處理「${text}」對應不到藥物／化驗／影像目錄（如係護理動作，例如吸氧，遊戲動作 id 要之後建立）`,
+          'error',
+          labField,
+          `化驗結果「${lab.name}」不屬於「${phase.prefix}｜化驗項目」已選取的任何檢查或組合`,
         );
       }
-      return { text, catalog };
-    });
+    }
+    const empty = labTestEntries.filter(
+      (t) =>
+        !labs.some(
+          (lab) =>
+            lab.catalog !== null &&
+            (lab.catalog.pageId === t.pageId ||
+              (byId.get(lab.catalog.pageId)?.panelOfIds ?? []).includes(t.pageId)),
+        ),
+    );
+    if (empty.length > 0) {
+      report(
+        'warning',
+        labField,
+        `已選取化驗項目但未填數值：${empty.map((t) => t.name).join('、')}（遊戲會按診斷自動產生結果）`,
+      );
+    }
+  }
+
+  const imgIds = new Set(imgTestEntries.map((e) => e.pageId));
+  if (imgTestEntries.length === 0 && imaging.length > 0) {
+    report(
+      'warning',
+      `${phase.prefix}｜影像項目`,
+      `已填影像報告但未選取影像項目；請在「${phase.prefix}｜影像項目」選取要做的檢查`,
+    );
+  } else {
+    for (const img of imaging) {
+      if (img.catalog && !imgIds.has(img.catalog.pageId)) {
+        report(
+          'error',
+          imgField,
+          `影像報告「${img.name}」不屬於「${phase.prefix}｜影像項目」已選取的檢查`,
+        );
+      }
+    }
+    const noReport = imgTestEntries.filter(
+      (t) => !imaging.some((img) => img.catalog?.pageId === t.pageId && img.report !== ''),
+    );
+    if (noReport.length > 0) {
+      report(
+        'warning',
+        imgField,
+        `已選取影像項目但未填報告：${noReport.map((t) => t.name).join('、')}`,
+      );
+    }
+  }
+
+  const actions = (field: string): ActionCandidate[] =>
+    parseLines(rawRich(row, field)).map((line) =>
+      parseActionLine(line, byId, index, (severity, reason) => {
+        report(severity, field, reason);
+      }),
+    );
   return {
     phase: phase.id,
     vitals,
@@ -628,7 +881,9 @@ function readPhase(
     avpu: str(row, `${phase.prefix}｜意識 AVPU`),
     pain,
     symptoms: parseSymptoms(str(row, `${phase.prefix}｜症狀及徵象`)),
+    labTests: labTestEntries.map(toMatch),
     labs,
+    imagingTests: imgTestEntries.map(toMatch),
     imaging,
     criticalActions: actions(phase.criticalField),
     optionalActions: actions(`${phase.prefix}｜選擇性處理`),
@@ -639,7 +894,9 @@ function phaseHasContent(phase: PhaseCandidate): boolean {
   return (
     phase.symptoms.length > 0 ||
     phase.labs.length > 0 ||
+    phase.labTests.length > 0 ||
     phase.imaging.length > 0 ||
+    phase.imagingTests.length > 0 ||
     phase.criticalActions.length > 0 ||
     phase.optionalActions.length > 0 ||
     phase.rhythm !== '' ||
@@ -671,6 +928,7 @@ function planCases(
   sink: IssueSink,
 ): CaseCandidate[] {
   const rhythms = new Set(refs.rhythms.map((r) => r.id));
+  const byId = new Map(index.map((e) => [e.pageId, e]));
   const monitors = causeMonitorsOf(refs);
   const seenNumbers = new Map<number, string>();
   const out: CaseCandidate[] = [];
@@ -736,7 +994,7 @@ function planCases(
 
     const phases = {} as Record<PhaseId, PhaseCandidate>;
     for (const phase of PHASES) {
-      phases[phase.id] = readPhase(row, phase, index, (severity, field, reason) => {
+      phases[phase.id] = readPhase(row, phase, index, byId, (severity, field, reason) => {
         sink.add(severity, DB_CASES, row, label, field, reason);
       });
     }
@@ -983,6 +1241,30 @@ function planRadios(snapshot: NotionSnapshotBundle, sink: IssueSink): RadioCatal
   return out;
 }
 
+function planActions(snapshot: NotionSnapshotBundle, sink: IssueSink): ActionCatalogCandidate[] {
+  const seen = new Map<string, string>();
+  const out: ActionCatalogCandidate[] = [];
+  for (const row of snapshot.actionCatalog) {
+    const name = str(row, '處理名稱');
+    if (name === '') {
+      sink.add('error', DB_ACTION, row, '', '處理名稱', '處理名稱空白');
+      continue;
+    }
+    const key = normalizeName(name);
+    const earlier = seen.get(key);
+    if (earlier) sink.add('error', DB_ACTION, row, name, '處理名稱', `與頁面 ${earlier} 重複`);
+    else seen.set(key, rowId(row));
+    out.push({
+      pageId: rowId(row),
+      name,
+      category: str(row, '處理類別'),
+      review: mapReview(str(row, '審核狀態')),
+      activation: mapActivation(str(row, '遊戲啟用狀態')),
+    });
+  }
+  return out;
+}
+
 function planDrugs(snapshot: NotionSnapshotBundle, sink: IssueSink): DrugCatalogCandidate[] {
   const noRoute: string[] = [];
   const seen = new Map<string, string>();
@@ -1051,15 +1333,16 @@ export function planNotionSync(
   const labs = planLabs(snapshot, sink);
   const radios = planRadios(snapshot, sink);
   const drugs = planDrugs(snapshot, sink);
+  const actions = planActions(snapshot, sink);
   const cases = planCases(snapshot, refs, index, sink);
   const rounds = planRounds(snapshot, sink);
   const errors = sink.issues.filter((i) => i.severity === 'error').length;
   const summary = [
     `病例：${String(cases.length)} / ${String(snapshot.cases.length)}；巡房題：${String(rounds.length)} / ${String(snapshot.rounds.length)}`,
-    `目錄：Lab ${String(labs.length)}、Radio ${String(radios.length)}、Drug ${String(drugs.length)}`,
+    `目錄：Lab ${String(labs.length)}、Radio ${String(radios.length)}、Drug ${String(drugs.length)}、Action ${String(actions.length)}`,
     `錯誤 ${String(errors)}；警告 ${String(sink.issues.length - errors)}`,
   ];
-  return { issues: sink.issues, cases, rounds, labs, radios, drugs, summary };
+  return { issues: sink.issues, cases, rounds, labs, radios, drugs, actions, summary };
 }
 
 export function formatNotionIssue(issue: NotionIssue): string {
@@ -1089,6 +1372,7 @@ export function loadSnapshotFromDir(dir: string): NotionSnapshotBundle {
     drugCatalog: readRowsFile(join(dir, '09_drug_catalog.json')),
     labCatalog: readRowsFile(join(dir, '10_lab_catalog.json')),
     radioCatalog: readRowsFile(join(dir, '11_radio_catalog.json')),
+    actionCatalog: readRowsFile(join(dir, '12_action_catalog.json')),
   };
 }
 
@@ -1142,5 +1426,6 @@ export function writeConvertedNotionOutputs(
   writeAtomicWithBackup(join(options.outDir, 'lab-catalog.candidate.json'), json(plan.labs));
   writeAtomicWithBackup(join(options.outDir, 'radio-catalog.candidate.json'), json(plan.radios));
   writeAtomicWithBackup(join(options.outDir, 'drug-catalog.candidate.json'), json(plan.drugs));
+  writeAtomicWithBackup(join(options.outDir, 'action-catalog.candidate.json'), json(plan.actions));
   return true;
 }
