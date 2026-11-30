@@ -89,6 +89,13 @@ export interface ActionCandidate {
   readonly catalog: readonly CatalogMatch[];
   readonly dose: ActionDose | null;
   readonly route: string;
+  /** Action 目錄「參數單位」所要求的數值（例如 Fluid restriction 1.5 L/day）。 */
+  readonly param: ActionParam | null;
+}
+
+export interface ActionParam {
+  readonly value: number;
+  readonly unit: string;
 }
 
 export interface LabValueCandidate {
@@ -187,6 +194,8 @@ export interface LabCatalogCandidate {
   readonly name: string;
   readonly category: string;
   readonly unit: string;
+  /** 目錄標明此項目沒有單位（例如 INR、pH）。 */
+  readonly noUnit: boolean;
   readonly refLow: number | null;
   readonly refHigh: number | null;
   readonly panelOf: readonly string[];
@@ -204,10 +213,24 @@ export interface RadioCatalogCandidate {
   readonly activation: 'INACTIVE' | 'ACTIVE';
 }
 
+export type ActionMode = 'ONE_OFF' | 'STATE' | 'MONITOR' | 'READING' | 'RESUS_STEP';
+export type ActionExecutor = 'NURSE' | 'SUBORDINATE' | 'PLAYER';
+
 export interface ActionCatalogCandidate {
   readonly pageId: string;
   readonly name: string;
   readonly category: string;
+  /** 遊戲內作用方式；未填為 null。 */
+  readonly mode: ActionMode | null;
+  readonly executors: readonly ActionExecutor[];
+  /** 同一群組內同一時間只可有一項生效；空字串＝不互斥。 */
+  readonly mutexGroup: string;
+  readonly durationMinutes: number | null;
+  /** 需要填數值的處理之單位（例如 L/day）；空字串＝不需數值。 */
+  readonly paramUnit: string;
+  readonly paramMin: number | null;
+  readonly paramMax: number | null;
+  readonly effect: string;
   readonly review: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
   readonly activation: 'INACTIVE' | 'ACTIVE';
 }
@@ -365,6 +388,14 @@ function num(row: NotionRow, key: string): number | null {
   return null;
 }
 
+function checkbox(row: NotionRow, key: string): boolean {
+  const value = row[key];
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string')
+    return ['__yes__', 'true', 'yes'].includes(value.trim().toLowerCase());
+  return false;
+}
+
 function multiSelect(row: NotionRow, key: string): string[] {
   const value = row[key];
   if (Array.isArray(value)) {
@@ -469,6 +500,13 @@ interface CatalogEntry {
   readonly unit: string;
   /** 化驗：所屬組合頁面 id */
   readonly panelOfIds?: readonly string[];
+  readonly noUnit?: boolean;
+  readonly action?: {
+    readonly mutexGroup: string;
+    readonly paramUnit: string;
+    readonly paramMin: number | null;
+    readonly paramMax: number | null;
+  };
   readonly drug?: {
     readonly doseUnit: string;
     readonly doseMin: number | null;
@@ -507,6 +545,12 @@ function buildCatalogIndex(snapshot: NotionSnapshotBundle): CatalogEntry[] {
       pageId: rowId(row),
       keys: [name].map(normalizeName).filter((k) => k.length >= 2),
       unit: '',
+      action: {
+        mutexGroup: str(row, '互斥群組'),
+        paramUnit: str(row, '參數單位'),
+        paramMin: num(row, '參數下限'),
+        paramMax: num(row, '參數上限'),
+      },
     });
   }
   for (const row of snapshot.labCatalog) {
@@ -521,6 +565,7 @@ function buildCatalogIndex(snapshot: NotionSnapshotBundle): CatalogEntry[] {
         .map(normalizeName)
         .filter((k) => k.length >= 1),
       unit: str(row, '單位'),
+      noUnit: checkbox(row, '無單位'),
       panelOfIds: extractRelationIds(row['所屬組合']),
     });
   }
@@ -603,6 +648,9 @@ function parseLabLine(
     report('warning', `化驗項目「${name}」對應不到 Lab 目錄的檢查名稱（括號內縮寫亦可）`);
     return { text, name, value, unit, panel, catalog: null };
   }
+  if (unit !== '' && entry.noUnit === true) {
+    report('warning', `化驗「${name}」在 Lab 目錄標明無單位，不應填寫單位「${unit}」`);
+  }
   if (unit !== '' && entry.unit !== '' && normalizeLabUnit(unit) !== normalizeLabUnit(entry.unit)) {
     report('error', `化驗「${name}」單位「${unit}」與 Lab 目錄單位「${entry.unit}」不符`);
   }
@@ -681,7 +729,7 @@ function parseActionLine(
         ? `處理「${text}」未用 @ 提及目錄頁面，亦對應不到任何目錄（請 @ 提及 Drug／Action 目錄頁面）`
         : `處理「${text}」未用 @ 提及目錄頁面，只靠名稱估計對應；請改用 @ 提及以精確對應遊戲`,
     );
-    return { text, detail: '', viaMention: false, catalog, dose: null, route: '' };
+    return { text, detail: '', viaMention: false, catalog, dose: null, route: '', param: null };
   }
   const catalog: CatalogMatch[] = [];
   for (const mention of mentions) {
@@ -729,7 +777,56 @@ function parseActionLine(
       );
     }
   }
-  return { text, detail, viaMention: true, catalog, dose, route };
+  let param: ActionParam | null = null;
+  const actionEntry = mentions
+    .map((m) => byId.get(normalizePageId(m[1] ?? '')))
+    .find((e): e is CatalogEntry => e?.kind === 'ACTION');
+  const spec = actionEntry?.action;
+  if (actionEntry && spec && spec.paramUnit !== '') {
+    const unitPattern = spec.paramUnit.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const paramMatch = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${unitPattern}(?![\\w/])`, 'iu').exec(
+      detail,
+    );
+    if (!paramMatch?.[1]) {
+      report(
+        'error',
+        `處理「${actionEntry.name}」需要填數值及單位（例：${actionEntry.name} 1.5 ${spec.paramUnit}）`,
+      );
+    } else {
+      const value = Number(paramMatch[1]);
+      param = { value, unit: spec.paramUnit };
+      if (
+        (spec.paramMin !== null && value < spec.paramMin) ||
+        (spec.paramMax !== null && value > spec.paramMax)
+      ) {
+        report(
+          'error',
+          `「${actionEntry.name}」數值 ${String(value)} ${spec.paramUnit} 超出目錄範圍 ${String(spec.paramMin ?? '—')}–${String(spec.paramMax ?? '—')}`,
+        );
+      }
+    }
+  }
+  return { text, detail, viaMention: true, catalog, dose, route, param };
+}
+
+/** 同一欄內不可同時選取同一互斥群組的兩項處理（例如兩種主飲食）。 */
+function checkActionMutex(
+  actions: readonly ActionCandidate[],
+  byId: ReadonlyMap<string, CatalogEntry>,
+  report: (severity: NotionIssueSeverity, reason: string) => void,
+): void {
+  const seen = new Map<string, string>();
+  for (const action of actions) {
+    for (const match of action.catalog) {
+      if (match.kind !== 'ACTION') continue;
+      const group = byId.get(match.pageId)?.action?.mutexGroup ?? '';
+      if (group === '') continue;
+      const earlier = seen.get(group);
+      if (earlier !== undefined && earlier !== match.name) {
+        report('error', `「${earlier}」與「${match.name}」同屬互斥群組「${group}」，不可同時選取`);
+      } else seen.set(group, match.name);
+    }
+  }
 }
 
 function selectedTests(
@@ -870,12 +967,17 @@ function readPhase(
     }
   }
 
-  const actions = (field: string): ActionCandidate[] =>
-    parseLines(rawRich(row, field)).map((line) =>
+  const actions = (field: string): ActionCandidate[] => {
+    const parsedActions = parseLines(rawRich(row, field)).map((line) =>
       parseActionLine(line, byId, index, (severity, reason) => {
         report(severity, field, reason);
       }),
     );
+    checkActionMutex(parsedActions, byId, (severity, reason) => {
+      report(severity, field, reason);
+    });
+    return parsedActions;
+  };
   return {
     phase: phase.id,
     vitals,
@@ -1195,7 +1297,11 @@ function planLabs(snapshot: NotionSnapshotBundle, sink: IssueSink): LabCatalogCa
       err('參考下限', `參考下限 ${String(refLow)} 大於參考上限 ${String(refHigh)}`);
     }
     const unit = str(row, '單位');
-    if ((refLow !== null || refHigh !== null) && unit === '') err('單位', '有參考範圍但未填單位');
+    const noUnit = checkbox(row, '無單位');
+    if (noUnit && unit !== '') err('無單位', `已勾選無單位，但單位欄填了「${unit}」`);
+    if ((refLow !== null || refHigh !== null) && unit === '' && !noUnit) {
+      err('單位', '有參考範圍但未填單位（INR、pH 等無單位項目請勾選「無單位」）');
+    }
     const panelOf: string[] = [];
     for (const id of extractRelationIds(row['所屬組合'])) {
       const panelName = nameById.get(id);
@@ -1207,6 +1313,7 @@ function planLabs(snapshot: NotionSnapshotBundle, sink: IssueSink): LabCatalogCa
       name,
       category: str(row, '分類'),
       unit,
+      noUnit,
       refLow,
       refHigh,
       panelOf,
@@ -1243,6 +1350,20 @@ function planRadios(snapshot: NotionSnapshotBundle, sink: IssueSink): RadioCatal
   return out;
 }
 
+const ACTION_MODES: Readonly<Record<string, ActionMode>> = {
+  一次性操作: 'ONE_OFF',
+  持續狀態: 'STATE',
+  持續監測: 'MONITOR',
+  觀察讀數: 'READING',
+  復甦流程: 'RESUS_STEP',
+};
+
+const ACTION_EXECUTORS: Readonly<Record<string, ActionExecutor>> = {
+  護士: 'NURSE',
+  下屬醫生: 'SUBORDINATE',
+  玩家本人: 'PLAYER',
+};
+
 function planActions(snapshot: NotionSnapshotBundle, sink: IssueSink): ActionCatalogCandidate[] {
   const seen = new Map<string, string>();
   const out: ActionCatalogCandidate[] = [];
@@ -1256,10 +1377,56 @@ function planActions(snapshot: NotionSnapshotBundle, sink: IssueSink): ActionCat
     const earlier = seen.get(key);
     if (earlier) sink.add('error', DB_ACTION, row, name, '處理名稱', `與頁面 ${earlier} 重複`);
     else seen.set(key, rowId(row));
+    const rawMode = str(row, '作用方式');
+    const mode = ACTION_MODES[rawMode] ?? null;
+    if (rawMode !== '' && mode === null) {
+      sink.add('error', DB_ACTION, row, name, '作用方式', `未知作用方式「${rawMode}」`);
+    }
+    const executors: ActionExecutor[] = [];
+    for (const label of multiSelect(row, '執行者')) {
+      const executor = ACTION_EXECUTORS[label];
+      if (executor) executors.push(executor);
+      else sink.add('error', DB_ACTION, row, name, '執行者', `未知執行者「${label}」`);
+    }
+    const paramUnit = str(row, '參數單位');
+    const paramMin = num(row, '參數下限');
+    const paramMax = num(row, '參數上限');
+    const duration = num(row, '預計耗時（分鐘）');
+    const incomplete = [
+      ...(mode === null ? ['作用方式'] : []),
+      ...(executors.length === 0 ? ['執行者'] : []),
+    ];
+    if (incomplete.length > 0) {
+      sink.add(
+        'warning',
+        DB_ACTION,
+        row,
+        name,
+        incomplete.join('、'),
+        '尚未填寫，程式無法決定此處理在遊戲內如何作用',
+      );
+    }
+    if (duration !== null && duration < 0) {
+      sink.add('error', DB_ACTION, row, name, '預計耗時（分鐘）', '耗時不可為負數');
+    }
+    if (paramUnit !== '' && (paramMin === null || paramMax === null)) {
+      sink.add('error', DB_ACTION, row, name, '參數下限', '有參數單位時必須填參數下限及上限');
+    }
+    if (paramMin !== null && paramMax !== null && paramMin > paramMax) {
+      sink.add('error', DB_ACTION, row, name, '參數下限', '參數下限大於參數上限');
+    }
     out.push({
       pageId: rowId(row),
       name,
       category: str(row, '處理類別'),
+      mode,
+      executors,
+      mutexGroup: str(row, '互斥群組'),
+      durationMinutes: duration,
+      paramUnit,
+      paramMin,
+      paramMax,
+      effect: str(row, '遊戲效果說明'),
       review: mapReview(str(row, '審核狀態')),
       activation: mapActivation(str(row, '遊戲啟用狀態')),
     });

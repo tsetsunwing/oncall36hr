@@ -527,3 +527,111 @@ describe('notion-sync 化驗／影像關聯欄與文字結果交叉檢查', () =
     expect(errors).toContain('不在 Radio 目錄內');
   });
 });
+
+const FULL_DIET_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1';
+const NPO_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2';
+const FLUID_RESTRICTION_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa3';
+const LOW_POTASSIUM_ID = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa4';
+
+function dietSnapshot(cases: NotionRow[]): NotionSnapshotBundle {
+  const base = snapshot(cases);
+  const diet = (id: string, name: string, extra: Record<string, unknown>): NotionRow => ({
+    url: `https://www.notion.so/${id}`,
+    處理名稱: name,
+    處理類別: '飲食 Diet',
+    作用方式: '持續狀態',
+    執行者: '["護士"]',
+    ...extra,
+  });
+  return {
+    ...base,
+    actionCatalog: [
+      ...base.actionCatalog,
+      diet(FULL_DIET_ID, 'Full diet', { 互斥群組: '主飲食' }),
+      diet(NPO_ID, 'NPO', { 互斥群組: '主飲食' }),
+      diet(LOW_POTASSIUM_ID, 'Low potassium diet', { 互斥群組: '鉀飲食' }),
+      diet(FLUID_RESTRICTION_ID, 'Fluid restriction', {
+        參數單位: 'L/day',
+        參數下限: 0.5,
+        參數上限: 3,
+      }),
+    ],
+  };
+}
+
+describe('notion-sync 飲食及 Action 目錄欄位', () => {
+  const critical = (text: string): NotionRow => caseRow({ '初始｜關鍵處理（→治療中）': text });
+
+  it('主飲食可與附加限制並存；Fluid restriction 讀出數值及單位', () => {
+    const row = critical(
+      [
+        mention(NPO_ID, 'NPO'),
+        mention(LOW_POTASSIUM_ID, 'Low potassium diet'),
+        `${mention(FLUID_RESTRICTION_ID, 'Fluid restriction')} 1.5 L/day`,
+      ].join('<br />'),
+    );
+    const plan = planNotionSync(dietSnapshot([row]), REFS);
+    expect(errorsOf(plan)).toEqual([]);
+    const actions = plan.cases[0]?.phases.INITIAL.criticalActions ?? [];
+    expect(actions[2]?.param).toEqual({ value: 1.5, unit: 'L/day' });
+  });
+
+  it('同一欄選兩種主飲食為互斥錯誤', () => {
+    const row = critical(`${mention(NPO_ID, 'NPO')}<br />${mention(FULL_DIET_ID, 'Full diet')}`);
+    expect(errorsOf(planNotionSync(dietSnapshot([row]), REFS)).join('\n')).toContain(
+      '同屬互斥群組「主飲食」',
+    );
+  });
+
+  it('Fluid restriction 缺數值或超出範圍為錯誤', () => {
+    const run = (detail: string): string =>
+      errorsOf(
+        planNotionSync(
+          dietSnapshot([
+            critical(`${mention(FLUID_RESTRICTION_ID, 'Fluid restriction')} ${detail}`),
+          ]),
+          REFS,
+        ),
+      ).join('\n');
+    expect(run('')).toContain('需要填數值及單位');
+    expect(run('1.5 L/min')).toContain('需要填數值及單位');
+    expect(run('9 L/day')).toContain('超出目錄範圍');
+    expect(run('1.5 L/day')).toBe('');
+  });
+
+  it('Action 目錄輸出作用方式、執行者、互斥群組；未填作用方式為警告', () => {
+    const plan = planNotionSync(dietSnapshot([]), REFS);
+    const npo = plan.actions.find((a) => a.name === 'NPO');
+    expect(npo).toMatchObject({ mode: 'STATE', executors: ['NURSE'], mutexGroup: '主飲食' });
+    const vitals = plan.actions.find((a) => a.name === 'Vital signs');
+    expect(vitals?.mode).toBeNull();
+    expect(plan.issues.some((i) => i.severity === 'warning' && i.reason.includes('尚未填寫'))).toBe(
+      true,
+    );
+  });
+
+  it('Lab 勾選無單位：有參考範圍也不需單位；勾選後填單位為錯誤', () => {
+    const base = snapshot([]);
+    const noUnitRow = (extra: Record<string, unknown>): NotionRow => ({
+      url: 'https://www.notion.so/55555555555555555555555555555555',
+      檢查名稱: 'INR',
+      無單位: '__YES__',
+      參考下限: 0.8,
+      參考上限: 1.2,
+      ...extra,
+    });
+    const ok = planNotionSync({ ...base, labCatalog: [...base.labCatalog, noUnitRow({})] }, REFS);
+    expect(errorsOf(ok)).toEqual([]);
+    expect(ok.labs.find((l) => l.name === 'INR')?.noUnit).toBe(true);
+    const missing = planNotionSync(
+      { ...base, labCatalog: [...base.labCatalog, noUnitRow({ 無單位: '__NO__' })] },
+      REFS,
+    );
+    expect(errorsOf(missing).join('\n')).toContain('有參考範圍但未填單位');
+    const both = planNotionSync(
+      { ...base, labCatalog: [...base.labCatalog, noUnitRow({ 單位: 'ratio' })] },
+      REFS,
+    );
+    expect(errorsOf(both).join('\n')).toContain('已勾選無單位');
+  });
+});
