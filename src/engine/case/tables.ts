@@ -66,7 +66,6 @@ export interface CaseTemplateRow {
   /** Explicitly known to the player; never derive from hidden diagnoses. */
   pastMedicalHistory?: readonly string[] | undefined;
   knownDiagnoses?: readonly string[] | undefined;
-  allergies: readonly string[];
   diagnosisIds: readonly string[];
   diagnosisTerms: readonly string[];
   symptomsByState: Readonly<Record<string, readonly string[]>>;

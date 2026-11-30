@@ -17,7 +17,6 @@ export function createBlankCasePack(caseId = 'new-case-01'): CasePack {
       codeStatus: 'FULL',
       difficulty: 'BASIC',
       complaint: '',
-      allergies: [],
       symptomsInitial: [],
       pastHistory: [],
       bindPatientName: false,

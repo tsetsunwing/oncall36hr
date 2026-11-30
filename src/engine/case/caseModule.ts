@@ -13,7 +13,7 @@ import { trackBandUrgency } from '../score/priority';
 import { scoreStateExit } from '../score/requiredOrders';
 import { awayOf } from './away';
 import { evaluateFsm } from './fsm';
-import { pickDemographics } from './demographics';
+import { pickAllergies, pickDemographics } from './demographics';
 import { pickHkName } from './hkNames';
 import { seedLabs } from './labs';
 import { NORMAL_PUPILS, gcsForConsciousness } from './patient';
@@ -210,7 +210,7 @@ export function createPatientState(
       ? { pastMedicalHistory: [...template.pastMedicalHistory] }
       : {}),
     ...(template.knownDiagnoses ? { knownDiagnoses: [...template.knownDiagnoses] } : {}),
-    allergies: [...template.allergies],
+    allergies: pickAllergies(state.seed, id, ctx.config),
     hidden: {
       caseTemplateId: template.id,
       diagnosisIds: [...template.diagnosisIds],

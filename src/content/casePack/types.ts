@@ -122,7 +122,6 @@ export interface CasePack {
     readonly ageMax?: number;
     readonly sexConstraint?: 'M' | 'F';
     readonly complaint: string;
-    readonly allergies: readonly string[];
     readonly symptomsInitial: readonly string[];
     readonly pastHistory: readonly string[];
     readonly bindPatientName: false;

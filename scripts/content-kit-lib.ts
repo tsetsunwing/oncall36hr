@@ -132,7 +132,6 @@ export const CASE_COLUMNS = [
   'diagnosis_id',
   'past_history',
   'known_diagnoses',
-  'allergies',
   'reversible_cause_ids',
   'initial_state',
   'deteriorate_after_min',
@@ -147,7 +146,7 @@ export const CASE_COLUMNS = [
 ] as const;
 
 /** 已取消嘅欄（年齡、性別由遊戲隨機抽；病例類型 complexity 已取消）。舊覆核表仍有就忽略並提示。 */
-const RETIRED_CASE_COLUMNS = ['age', 'sex', 'complexity'] as const;
+const RETIRED_CASE_COLUMNS = ['age', 'sex', 'complexity', 'allergies'] as const;
 
 export const DIAGNOSIS_IDS = [
   'pneumonia',
@@ -740,7 +739,6 @@ export function caseReviewRows(
       diagnosis_id: listOf(template.diagnosisIds).join('|'),
       past_history: listOf(template.pastMedicalHistory).join('|'),
       known_diagnoses: listOf(template.knownDiagnoses).join('|'),
-      allergies: listOf(template.allergies).join('|'),
       reversible_cause_ids: listOf(template.reversibleCauseIds).join('|'),
       initial_state: fsm?.initial ?? '',
       deteriorate_after_min: firstTimeInStateMinutes(fsm),
@@ -934,7 +932,6 @@ export function planCasesImport(input: CasesImportInput): Plan {
       pastMedicalHistory: splitList(cellOf(values, 'past_history')),
       knownDiagnoses: splitList(cellOf(values, 'known_diagnoses')),
       wards,
-      allergies: splitList(cellOf(values, 'allergies')),
       diagnosisIds: [diagnosis],
       diagnosisTerms: splitList(complaint).length > 0 ? splitList(complaint) : [complaint],
       symptomsByState: {

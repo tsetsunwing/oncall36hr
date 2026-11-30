@@ -4,6 +4,7 @@ import { filterWardTemplatesWithReport, matchTemplatesForPatient } from '../ward
 import {
   fitsDemographicConstraint,
   hasDemographicIntersection,
+  pickAllergies,
   pickDemographics,
 } from './demographics';
 import type { CaseTemplateRow } from './tables';
@@ -46,11 +47,17 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
   it('femaleShare 為 0 或 1 時一定係指定性別', () => {
     const allMale = {
       ...config,
-      patient: { demographics: { ...config.patient.demographics, femaleShare: 0 } },
+      patient: {
+        ...config.patient,
+        demographics: { ...config.patient.demographics, femaleShare: 0 },
+      },
     };
     const allFemale = {
       ...config,
-      patient: { demographics: { ...config.patient.demographics, femaleShare: 1 } },
+      patient: {
+        ...config.patient,
+        demographics: { ...config.patient.demographics, femaleShare: 1 },
+      },
     };
     for (let i = 0; i < 50; i += 1) {
       expect(pickDemographics(`x${String(i)}`, 'p1', allMale).sex).toBe('M');
@@ -96,7 +103,6 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
       pastMedicalHistory: [],
       knownDiagnoses: [],
       wards: ['MED'],
-      allergies: [],
       diagnosisIds: ['pneumonia'],
       diagnosisTerms: ['pneumonia'],
       symptomsByState: { INITIAL: [] },
@@ -121,5 +127,44 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
     expect(matchedForMale).toEqual([]);
     const matchedForFemale = matchTemplatesForPatient([femaleOnly], { sex: 'F', age: 40 });
     expect(matchedForFemale.map((t) => t.id)).toEqual(['t-female']);
+  });
+});
+
+describe('pickAllergies（過敏屬於病人，隨機抽）', () => {
+  const withAllergy = (chance: number): typeof config => ({
+    ...config,
+    patient: {
+      ...config.patient,
+      allergy: {
+        chance,
+        classes: [
+          { id: 'penicillin', weight: 3 },
+          { id: 'nsaid', weight: 1 },
+        ],
+      },
+    },
+  });
+
+  it('同 seed 同病人 id ＝ 必定相同', () => {
+    const cfg = withAllergy(0.5);
+    expect(pickAllergies('s1', 'p1', cfg)).toEqual(pickAllergies('s1', 'p1', cfg));
+  });
+
+  it('機率 0 ＝ 永遠冇過敏；機率 1 ＝ 永遠有一個過敏類別', () => {
+    for (let i = 0; i < 100; i += 1) {
+      expect(pickAllergies(`s${String(i)}`, 'p1', withAllergy(0))).toEqual([]);
+      expect(pickAllergies(`s${String(i)}`, 'p1', withAllergy(1))).toHaveLength(1);
+    }
+  });
+
+  it('類別按權重抽，只會抽到設定入面嘅類別', () => {
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < 2000; i += 1) {
+      for (const id of pickAllergies(`s${String(i)}`, 'p1', withAllergy(1))) {
+        counts[id] = (counts[id] ?? 0) + 1;
+      }
+    }
+    expect(Object.keys(counts).sort()).toEqual(['nsaid', 'penicillin']);
+    expect(counts.penicillin ?? 0).toBeGreaterThan((counts.nsaid ?? 0) * 2);
   });
 });

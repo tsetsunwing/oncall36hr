@@ -128,7 +128,6 @@ export interface CaseCandidate {
     readonly sexConstraint: 'M' | 'F' | null;
     readonly complaint: string;
     readonly pastHistory: string;
-    readonly allergies: string;
     readonly codeStatus: string;
     readonly difficulty: string;
   };
@@ -825,7 +824,6 @@ function planCases(
         sexConstraint: sexRaw === 'M' || sexRaw === 'F' ? sexRaw : null,
         complaint,
         pastHistory: str(row, '既往史'),
-        allergies: str(row, '過敏'),
         codeStatus,
         difficulty: str(row, '病例難度'),
       },

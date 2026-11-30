@@ -176,7 +176,6 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
       'search_terms',
       'code_status',
       'complaint',
-      'allergies',
       'symptoms_initial',
       'past_history',
       'review_status',
@@ -196,7 +195,6 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
         joinPipe(pack.diagnosis.searchTerms),
         pack.patient.codeStatus,
         pack.patient.complaint,
-        joinPipe(pack.patient.allergies),
         joinPipe(pack.patient.symptomsInitial),
         joinPipe(pack.patient.pastHistory),
         pack.reviewStatus,
@@ -636,7 +634,6 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
       ...(difficulty ? { difficulty } : {}),
       ...demoConstraints,
       complaint: cell(meta, 'complaint'),
-      allergies: splitPipe(cell(meta, 'allergies')),
       symptomsInitial: splitPipe(cell(meta, 'symptoms_initial')),
       pastHistory: splitPipe(cell(meta, 'past_history')),
       bindPatientName: false,
@@ -671,6 +668,7 @@ function stripLegacyDemographics(
   delete copy.age;
   delete copy.sex;
   delete copy.complexity;
+  delete copy.allergies;
   return copy as unknown as CasePack['patient'];
 }
 
@@ -801,7 +799,6 @@ export function casePackFromJson(text: string): CasePack {
     patient: {
       ...(cleanedPatient ?? {
         complaint: '',
-        allergies: [],
         symptomsInitial: [],
         pastHistory: [],
       }),

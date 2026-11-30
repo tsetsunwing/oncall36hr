@@ -201,15 +201,6 @@ export const SEX_CONSTRAINT_OPTIONS: readonly Option[] = [
   { id: 'F', label: '限定女性（F）' },
 ];
 
-export const ALLERGY_CHIPS: readonly Option[] = [
-  { id: 'penicillin', label: '青黴素 penicillin' },
-  { id: 'cephalosporin', label: '頭孢 cephalosporin' },
-  { id: 'sulfa', label: '磺胺 sulfa' },
-  { id: 'aspirin', label: '阿司匹林 aspirin' },
-  { id: 'contrast', label: '造影劑 contrast' },
-  { id: 'nkda', label: '無已知藥物過敏 NKDA' },
-];
-
 export const SYMPTOM_CHIPS: readonly string[] = [
   '氣促',
   '咳嗽有痰',

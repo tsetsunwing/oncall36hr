@@ -136,7 +136,6 @@ export const caseTemplateSchema = z
     difficulty: z.enum(['BASIC', 'INTERMEDIATE', 'ADVANCED']).optional(),
     /** 邊啲病房會出呢個病例（病房代碼見 src/content/wards.ts）；開局只抽中你所屬病房嘅病例 */
     wards: z.array(z.string().min(1)).min(1).default(['MED']),
-    allergies: z.array(id),
     diagnosisIds: z.array(id).min(1),
     /** 護士／病人對白唔可以講出嘅診斷詞（B6、numeric guard deny-list）；只留喺本機，唔送去 AI */
     diagnosisTerms: z.array(z.string().min(1)).min(1),

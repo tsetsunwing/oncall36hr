@@ -51,6 +51,11 @@ export interface EngineConfig {
     alertCooldownSeconds: number;
   };
   patient: {
+    /** 每位病人隨機有冇藥物過敏（唔屬於病例）：機率同可抽類別（權重） */
+    allergy: {
+      chance: number;
+      classes: readonly { id: string; weight: number }[];
+    };
     demographics: {
       /** 病人年齡由遊戲隨機抽（建立病人時、同 seed 同病人 id 必定相同） */
       ageMin: number;
