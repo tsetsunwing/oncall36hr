@@ -11,6 +11,7 @@ import {
   isWardPatientActive,
   meanArterialPressure,
   renderTemplate,
+  reportContentStatus,
   typingSpeakerIds,
   type EngineTables,
   type GameState,
@@ -392,6 +393,7 @@ function selectGates(state: GameState, patientId: string, env: ViewEnv): GateCar
 function selectReports(patient: Patient, clockLabel: (t: number) => string): ReportView[] {
   return [...patient.visible.reports].reverse().map((report) => {
     const category = reportCategory(report.resultId);
+    const contentStatus = reportContentStatus(report);
     return {
       id: report.id,
       orderId: report.orderId,
@@ -401,7 +403,8 @@ function selectReports(patient: Patient, clockLabel: (t: number) => string): Rep
       abnormal: report.abnormal,
       items: report.items.map((item) => ({ ...item })),
       text: report.text,
-      reviewPending: report.reviewStatus !== 'REVIEWED',
+      reviewPending: contentStatus === 'PROTOTYPE',
+      contentStatus,
       bucket: category.bucket,
       section: category.section,
     };

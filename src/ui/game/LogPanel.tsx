@@ -73,7 +73,11 @@ function OrderItem({
       <div className="order-sub">
         {order.timeLabel}
         {executorText(order)}
-        {order.resultStatus ? ` · ${o.resultStatus[order.resultStatus]}` : ''}
+        {report?.contentStatus === 'MISSING'
+          ? ` · ${o.reportMissing}`
+          : order.resultStatus
+            ? ` · ${o.resultStatus[order.resultStatus]}`
+            : ''}
         {eta ? ` · ${eta}` : ''}
       </div>
       {order.status === 'DONE' && (report ?? order.resultText) ? (
@@ -124,11 +128,26 @@ function ReportBody({ report }: { report: ReportView }) {
           </tbody>
         </table>
       ) : (
-        <p className="report-text" lang="yue-Hant-HK">
+        <p
+          className="report-text"
+          lang="yue-Hant-HK"
+          data-content-status={report.contentStatus}
+          data-testid="report-text"
+        >
           {report.text}
         </p>
       )}
-      {report.reviewPending ? <p className="hint">{r.pending}</p> : null}
+      {report.contentStatus === 'MISSING' ? (
+        <p className="hint" data-testid="report-missing-hint">
+          {r.missingContent}
+        </p>
+      ) : null}
+      {report.kind === 'REPORT' && report.contentStatus === 'PROTOTYPE' ? (
+        <p className="hint" data-testid="report-prototype-warning">
+          {r.prototypeWarning}
+        </p>
+      ) : null}
+      {report.kind === 'PANEL' && report.reviewPending ? <p className="hint">{r.pending}</p> : null}
     </>
   );
 }

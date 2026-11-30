@@ -424,8 +424,7 @@
         "text": "Right lower lobe consolidation. No significant pleural effusion.",
         "abnormal": true
       }
-    },
-    "sharedDefault": "DISABLED"
+    }
   },
   {
     "id": "res.us.abdomen",
@@ -740,8 +739,7 @@
         "text": "CT pulmonary angiogram: placeholder report pending clinical review.",
         "abnormal": false
       }
-    },
-    "sharedDefault": "DISABLED"
+    }
   },
   {
     "id": "res.ct.abdomen",
@@ -756,8 +754,7 @@
         "text": "CT abdomen and pelvis: placeholder report pending clinical review.",
         "abnormal": false
       }
-    },
-    "sharedDefault": "DISABLED"
+    }
   },
   {
     "id": "res.ct.abdomen.noncontrast",
@@ -772,8 +769,7 @@
         "text": "CT abdomen and pelvis (non-contrast): placeholder, not used.",
         "abnormal": false
       }
-    },
-    "sharedDefault": "DISABLED"
+    }
   },
   {
     "id": "res.clotting",
@@ -2923,8 +2919,7 @@
           "abnormal": true
         }
       }
-    },
-    "sharedDefault": "DISABLED"
+    }
   },
   {
     "id": "res.ct.kub",
@@ -2947,8 +2942,7 @@
           "abnormal": true
         }
       }
-    },
-    "sharedDefault": "DISABLED"
+    }
   },
   {
     "id": "res.mri.spine",

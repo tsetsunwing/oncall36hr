@@ -119,7 +119,7 @@ export {
 export type { Grade } from './case/tables';
 export { beginCprSlow, endCprSlow, interruptSpeed } from './core/clock';
 export { gateModule } from './gate/gate';
-export { resultsModule } from './results/results';
+export { reportContentStatus, resultsModule, type ReportContentStatus } from './results/results';
 export { gateRecordSchema, type GateRecord, type GatePhase, type GateRole } from './gate/gateTypes';
 export type { PatientReport } from './case/patient';
 export { bedsideModule } from './bedside/bedside';
@@ -136,7 +136,7 @@ export {
   type CtProtocolEntry,
   type CtResolution,
 } from './orders/ctProtocol';
-export { INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from './results/sample';
+export { INSUFFICIENT_DATA_TEXT, REPORT_MISSING_TEXT } from './results/sample';
 export {
   OXYGEN_DEVICES,
   OXYGEN_HUMIDIFICATION_IDS,

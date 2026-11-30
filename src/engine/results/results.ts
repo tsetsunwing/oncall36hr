@@ -4,9 +4,9 @@
  */
 import { z } from 'zod';
 import { pickByDiagnosisAndState } from '../case/labs';
-import { captureSample, INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from './sample';
+import { captureSample, INSUFFICIENT_DATA_TEXT, REPORT_MISSING_TEXT } from './sample';
 
-export { pickByDiagnosisAndState, INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT };
+export { pickByDiagnosisAndState, INSUFFICIENT_DATA_TEXT, REPORT_MISSING_TEXT };
 import { patientTokens, queueDialogue, type Beat } from '../chat/dialogue';
 import { renderTemplate } from '../chat/tokens';
 import type { PatientReport } from '../case/patient';
@@ -118,9 +118,23 @@ export function buildReport(
     kind: 'REPORT',
     abnormal: entry?.abnormal ?? false,
     items: [],
-    text: entry ? renderTemplate(entry.template, snapshot.tokens) : NO_REPORT_TEXT,
-    source: entry?.source ?? 'NONE',
+    text: entry ? renderTemplate(entry.template, snapshot.tokens) : REPORT_MISSING_TEXT,
+    source: entry?.source ?? 'MISSING',
   };
+}
+
+/**
+ * 報告內容狀態（報告已出之後才有意義；仍在等報告的 order 沒有報告物件）：
+ * REVIEWED＝已審核內容；PROTOTYPE＝原型、未經審核（須顯示警告）；MISSING＝報告時間已到但遊戲缺少內容。
+ */
+export type ReportContentStatus = 'REVIEWED' | 'PROTOTYPE' | 'MISSING';
+
+export function reportContentStatus(report: PatientReport): ReportContentStatus {
+  if (report.kind === 'REPORT') {
+    if (report.source === 'MISSING' || report.source === null) return 'MISSING';
+    return report.source === 'SHARED_PROTOTYPE' ? 'PROTOTYPE' : 'REVIEWED';
+  }
+  return report.reviewStatus === 'REVIEWED' ? 'REVIEWED' : 'PROTOTYPE';
 }
 
 export function reportSummaryText(report: PatientReport): string {
@@ -172,6 +186,14 @@ export function handleResultReport(
     },
   };
   next = updateOrderLog(next, order.id, { resultText: reportSummaryText(report) });
+
+  // 缺內容不是臨床報告：護士不報「報告已出」，只給一則非臨床的資料缺口提示。
+  if (reportContentStatus(report) === 'MISSING') {
+    return {
+      state: next,
+      effects: [{ type: 'NOTICE', kind: 'REPORT_CONTENT_MISSING', tone: 'warn' }],
+    };
+  }
 
   const beat: Beat = {
     type: 'REPORT_LAB_READY',

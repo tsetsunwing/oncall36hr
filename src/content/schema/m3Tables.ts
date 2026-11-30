@@ -57,12 +57,11 @@ export const resultSchema = z
     reviewStatus: z.enum(REVIEW_STATUSES),
     note: z.string(),
     items: z.array(resultItemSchema),
-    textByState: z.record(z.string().min(1), resultTextSchema),
     /**
-     * REPORT：textByState 內的 '*' 是否可當作沒有診斷規則時的共用預設文字。
-     * DISABLED＝只保留作參考，引擎不使用；沒有個案文字或診斷規則時顯示「未有可用報告」。
+     * REPORT：'*' 是共用預設文字，只有該報告為 REVIEWED 時才會使用；
+     * 原型（PENDING_CLINICAL_REVIEW）報告不會用它，避免對沒有對應診斷的病人顯示似真的報告。
      */
-    sharedDefault: z.enum(['PROTOTYPE', 'DISABLED']).optional(),
+    textByState: z.record(z.string().min(1), resultTextSchema),
     /** 按診斷 id 再細分報告文字；'*' ＝ 該診斷任何狀態 */
     textByDiagnosis: z
       .record(z.string().min(1), z.record(z.string().min(1), resultTextSchema))

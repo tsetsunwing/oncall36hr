@@ -6,7 +6,7 @@ import { awayOf } from '../case/away';
 import type { CaseResultRow, EngineTables } from '../case/tables';
 import type { EngineContext } from '../core/module';
 import type { GameState } from '../core/state';
-import { INSUFFICIENT_DATA_TEXT, NO_REPORT_TEXT } from '../results/sample';
+import { INSUFFICIENT_DATA_TEXT, REPORT_MISSING_TEXT } from '../results/sample';
 import {
   advance,
   feed,
@@ -94,8 +94,8 @@ describe('不同部位各自出報告', () => {
     const expected: Record<string, string> = {
       'img.ct.brain': 'HEAD-TEXT',
       'img.ct.thorax': 'CHEST-TEXT',
-      'img.ct.abdomen.noncontrast': NO_REPORT_TEXT,
-      'img.ct.kub': NO_REPORT_TEXT,
+      'img.ct.abdomen.noncontrast': REPORT_MISSING_TEXT,
+      'img.ct.kub': REPORT_MISSING_TEXT,
     };
     for (const p of supportedCtProtocols(tables, 'NONE')) {
       const placed = feed(engine, state, [place(p.catalogId)]).state;
@@ -112,7 +112,7 @@ describe('不同部位各自出報告', () => {
   });
 
   it('資料不足一詞與未有可用報告各有用途，不互相混用', () => {
-    expect(INSUFFICIENT_DATA_TEXT).not.toBe(NO_REPORT_TEXT);
+    expect(INSUFFICIENT_DATA_TEXT).not.toBe(REPORT_MISSING_TEXT);
   });
 });
 

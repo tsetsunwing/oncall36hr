@@ -64,7 +64,11 @@ function buildQueue(
       id: report.id,
       tone: 'w',
       title: report.label,
-      detail: report.reviewPending ? ui.game.reports.pending : '',
+      detail: report.reviewPending
+        ? report.kind === 'REPORT'
+          ? ui.game.reports.prototypeWarning
+          : ui.game.reports.pending
+        : '',
       when: report.timeLabel,
     });
   }

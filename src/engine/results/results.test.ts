@@ -1,7 +1,7 @@
 /** M3：化驗／檢查結果按 T7 表延遲報告；內容查表（採樣當刻狀態）、AI 只做口頭通知。 */
 import { describe, expect, it } from 'vitest';
 import { effectDeltaAt } from '../case/vitals';
-import { capReports, pickByDiagnosisAndState } from './results';
+import { capReports, pickByDiagnosisAndState, REPORT_MISSING_TEXT } from './results';
 import type { PatientReport } from '../case/patient';
 import type { GameState } from '../core/state';
 import {
@@ -87,14 +87,13 @@ describe('化驗／檢查結果（T7）', () => {
     expect(log?.resultText).toContain(report?.items[0]?.label ?? '?');
   });
 
-  it('REPORT 報告：文字來自 T7 textByState', () => {
+  it('REPORT 報告：原型 CXR 沒有綁定診斷，報告時間到時顯示內容尚未設定', () => {
     let state = feed(engine, start(), [say('cxr')]).state;
     state = advance(engine, state, cxrDelay + 10).state;
     const report = state.patients.p1?.visible.reports[0];
     expect(report?.kind).toBe('REPORT');
-    const def = tables.results.find((r) => r.id === 'res.cxr');
-    const texts = def?.kind === 'REPORT' ? Object.values(def.textByState).map((t) => t.text) : [];
-    expect(texts).toContain(report?.text);
+    expect(report?.text).toBe(REPORT_MISSING_TEXT);
+    expect(report?.source).toBe('MISSING');
   });
 
   it('報告內容按「採樣當刻」嘅 case 狀態：病情之後轉變都唔改報告', () => {
@@ -104,6 +103,7 @@ describe('化驗／檢查結果（T7）', () => {
         r.id === 'res.cxr' && r.kind === 'REPORT'
           ? {
               ...r,
+              reviewStatus: 'REVIEWED' as const,
               textByState: {
                 ...r.textByState,
                 '*': { text: 'DEFAULT', abnormal: false },
@@ -254,7 +254,7 @@ describe('每個檢查只保留最近 5 份報告', () => {
     abnormal: false,
     items: [],
     text: 'x',
-    source: 'SHARED_DEFAULT',
+    source: 'SHARED_PROTOTYPE',
     sampledAt: 0,
     reviewStatus: 'PENDING_CLINICAL_REVIEW',
   });

@@ -78,7 +78,9 @@ export function compileCasePackResults(
     const where = `radiology[${String(i)}] ${rad.studyRef}`;
     const resultId = rad.resultId ?? resolveResultIdForInvestigation(rad.studyRef);
     if (rad.textReport.trim() === '') {
-      issues.push(`${where}：沒有報告文字，不會輸出（顯示未有可用報告）`);
+      issues.push(
+        `${where}：沒有報告文字，不會輸出（報告時間已到時會顯示「報告內容尚未設定（遊戲資料待補充）」）`,
+      );
       return;
     }
     if (!resultId || !results.has(resultId)) {
