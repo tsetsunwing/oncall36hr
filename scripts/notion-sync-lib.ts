@@ -71,6 +71,7 @@ export interface NotionSnapshotBundle {
   readonly drugCatalog: readonly NotionRow[];
   readonly labCatalog: readonly NotionRow[];
   readonly radioCatalog: readonly NotionRow[];
+  readonly loadIssues?: readonly NotionIssue[] | undefined;
 }
 
 export interface RoundTopicCandidate {
@@ -455,6 +456,7 @@ export function planNotionSync(
   const convertedCases: ConvertedCaseOutput[] = [];
   const roundCandidates: RoundTopicCandidate[] = [];
 
+  issues.push(...(snapshot.loadIssues ?? []));
   validateCatalogs(snapshot, refs, issues);
 
   const labCatalogByPageId = new Map(snapshot.labCatalog.map((r) => [normalizePageId(r.id), r]));
@@ -998,7 +1000,7 @@ export function planNotionSync(
       if (panelRow && rowOrderId !== '' && catalogOrderId !== '' && rowOrderId !== catalogOrderId) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '檢查 ID（待核對）',
           `檢查 ID（${rowOrderId}）與目錄「對應化驗」的 Order ID（${catalogOrderId}）不一致`,
@@ -1010,7 +1012,7 @@ export function planNotionSync(
       if (testRef === '') {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '檢查 ID（待核對）',
           '缺少有效的檢查 Order ID（對應化驗目錄亦未填入 Order ID）',
@@ -1023,7 +1025,7 @@ export function planNotionSync(
       if (!meta) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '檢查 ID（待核對）',
           `未知檢查 ID「${testRef}」（不在 order-catalog.json 或缺少對應 results.json）`,
@@ -1039,7 +1041,7 @@ export function planNotionSync(
       if (relAnalyte !== '' && colAnalyte !== '' && relAnalyte !== colAnalyte) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '分析項代碼 analyte',
           `分析項代碼（${colAnalyte}）與對應分析子項（${relAnalyte}）不一致`,
@@ -1071,7 +1073,7 @@ export function planNotionSync(
       if (stateKey !== '*' && !statesByKey.has(stateKey)) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '病例狀態',
           `病例沒有狀態「${stateKey}」`,
@@ -1082,7 +1084,7 @@ export function planNotionSync(
       if (value === null && textResult === '') {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '數值',
           '數值與文字結果皆空白，不可偽造正常數值',
@@ -1095,7 +1097,7 @@ export function planNotionSync(
         if (value !== null && textResult === '') {
           pushCaseIssue(
             'error',
-            '病例化驗結果｜草稿',
+            '病例項目｜草稿（化驗結果）',
             labRow,
             '數值',
             `${testRef}（${meta.resultId}）在遊戲 results.json 目前為 REPORT（文字報告），不支援 ANALYTE 數值輸出`,
@@ -1108,7 +1110,7 @@ export function planNotionSync(
       if (analyte === '') {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '分析項代碼 analyte',
           '缺少分析項代碼 analyte',
@@ -1121,7 +1123,7 @@ export function planNotionSync(
       if (!item) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '分析項代碼 analyte',
           `${testRef}（${meta.resultId}）不含項目「${analyte}」（不可跨 Panel 靜默改用其他檢查）`,
@@ -1133,7 +1135,7 @@ export function planNotionSync(
       if (unit !== '' && normalizeLabUnit(unit) !== normalizeLabUnit(item.unit)) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '單位',
           `單位「${unit}」與遊戲標準單位「${item.unit}」不符（不可靜默換算）`,
@@ -1146,7 +1148,7 @@ export function planNotionSync(
       if (seenCaseLabKeys.has(dupKey)) {
         pushCaseIssue(
           'error',
-          '病例化驗結果｜草稿',
+          '病例項目｜草稿（化驗結果）',
           labRow,
           '結果項目',
           `重複的化驗項目（${dupKey}）`,
@@ -1182,7 +1184,7 @@ export function planNotionSync(
       if (radCatRow && rowStudyId !== '' && catOrderId !== '' && rowStudyId !== catOrderId) {
         pushCaseIssue(
           'error',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '檢查 ID（待核對）',
           `檢查 ID（${rowStudyId}）與目錄「對應檢查」的 Order ID（${catOrderId}）不一致`,
@@ -1194,7 +1196,7 @@ export function planNotionSync(
       if (studyRef === '') {
         pushCaseIssue(
           'error',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '檢查 ID（待核對）',
           '檢查 ID（待核對）空白，不可猜測（須先在遊戲 order-catalog.json 確認或補齊對應檢查）',
@@ -1207,7 +1209,7 @@ export function planNotionSync(
       if (!meta) {
         pushCaseIssue(
           'error',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '檢查 ID（待核對）',
           `未知影像檢查 ID「${studyRef}」（不在 order-catalog.json）`,
@@ -1219,7 +1221,7 @@ export function planNotionSync(
       if (radLabel.includes('立位') && studyRef === 'img.cxr' && orderById.has('img.cxr.erect')) {
         pushCaseIssue(
           'warning',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '檢查 ID（待核對）',
           '檢查名稱註明「立位」但 ID 為 img.cxr；遊戲另有 img.cxr.erect，請臨床確認',
@@ -1231,7 +1233,7 @@ export function planNotionSync(
       if (reportText === '') {
         pushCaseIssue(
           'error',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '報告內容',
           '報告內容空白，不可偽造正常報告',
@@ -1244,7 +1246,7 @@ export function planNotionSync(
       if (stateKey !== '*' && !statesByKey.has(stateKey)) {
         pushCaseIssue(
           'error',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '病例狀態',
           `病例沒有狀態「${stateKey}」`,
@@ -1256,7 +1258,7 @@ export function planNotionSync(
       if (seenCaseRadKeys.has(dupKey)) {
         pushCaseIssue(
           'error',
-          '病例影像報告｜草稿',
+          '病例項目｜草稿（影像報告）',
           radRow,
           '檢查 ID（待核對）',
           `重複的影像報告（${dupKey}）`,
@@ -1286,7 +1288,7 @@ export function planNotionSync(
       if (isCompositeUnsplitOrder(drugLabel, `${note} ${doseText}`, reminder)) {
         pushCaseIssue(
           'error',
-          '病例藥物與輸液方案｜草稿',
+          '病例項目｜草稿（藥物及輸液方案）',
           drugRow,
           '附加說明／未拆分醫囑提醒',
           `複合或未拆分醫囑「${drugLabel}」尚未獨立拆分（不可自動拆分或改寫為純生理食鹽水）`,
@@ -1303,7 +1305,7 @@ export function planNotionSync(
         if (isRowMarkedActive(drugRow)) {
           pushCaseIssue(
             'error',
-            '病例藥物與輸液方案｜草稿',
+            '病例項目｜草稿（藥物及輸液方案）',
             drugRow,
             '遊戲啟用狀態',
             '對應藥物目錄仍為待臨床審核，不可設為 ACTIVE',
@@ -1322,7 +1324,7 @@ export function planNotionSync(
         if (volumeMl === null || volumeMl <= 0) {
           pushCaseIssue(
             'error',
-            '病例藥物與輸液方案｜草稿',
+            '病例項目｜草稿（藥物及輸液方案）',
             drugRow,
             '數值劑量／容量',
             '輸液方案必須填入大於 0 的容量數值',
@@ -1333,7 +1335,7 @@ export function planNotionSync(
         if (unit !== 'mL') {
           pushCaseIssue(
             'error',
-            '病例藥物與輸液方案｜草稿',
+            '病例項目｜草稿（藥物及輸液方案）',
             drugRow,
             '標準劑量單位',
             `輸液單位應為 mL（收到「${unit || '(空)'}」）`,
@@ -1672,18 +1674,89 @@ function readRowsFile(path: string): NotionRow[] {
   throw new Error(`快照檔案格式不符（預期陣列或 { results: [...] }）：${path}`);
 }
 
+export const CASE_ITEMS_DB_NAME = '病例項目｜草稿';
+export const CASE_ITEMS_SNAPSHOT_FILE = '13_case_items.json';
+export const CASE_ITEM_TYPE_LAB = '化驗結果';
+export const CASE_ITEM_TYPE_RADIOLOGY = '影像報告';
+export const CASE_ITEM_TYPE_DRUG = '藥物及輸液方案';
+
+export interface SplitCaseItemsResult {
+  readonly labDrafts: readonly NotionRow[];
+  readonly radiologyDrafts: readonly NotionRow[];
+  readonly drugFluidDrafts: readonly NotionRow[];
+  readonly issues: readonly NotionIssue[];
+}
+
+/**
+ * 將合併後的「病例項目｜草稿」資料庫列，按「項目類型」拆回化驗／影像／藥物三組，
+ * 並補上舊欄位名稱（結果項目／檢查名稱／藥物／輸液名稱），令後續驗證與轉換邏輯不變。
+ * 項目類型空白或不認識的列不會被猜測歸類，只會回報錯誤。
+ */
+export function splitCaseItems(rows: readonly NotionRow[]): SplitCaseItemsResult {
+  const labDrafts: NotionRow[] = [];
+  const radiologyDrafts: NotionRow[] = [];
+  const drugFluidDrafts: NotionRow[] = [];
+  const issues: NotionIssue[] = [];
+
+  for (const row of rows) {
+    const type = str(row, '項目類型');
+    const title = str(row, '項目名稱');
+    const withTitle = (legacyKey: string): NotionRow =>
+      str(row, legacyKey) === '' && title !== '' ? { ...row, [legacyKey]: title } : row;
+
+    if (type === CASE_ITEM_TYPE_LAB) {
+      labDrafts.push(withTitle('結果項目'));
+    } else if (type === CASE_ITEM_TYPE_RADIOLOGY) {
+      radiologyDrafts.push(withTitle('檢查名稱'));
+    } else if (type === CASE_ITEM_TYPE_DRUG) {
+      drugFluidDrafts.push(withTitle('藥物／輸液名稱'));
+    } else {
+      issues.push({
+        severity: 'error',
+        sourceDb: CASE_ITEMS_DB_NAME,
+        pageId: row.id,
+        pageUrl: row.url,
+        label: title !== '' ? title : undefined,
+        field: '項目類型',
+        reason:
+          type === ''
+            ? `項目類型空白；必須是「${CASE_ITEM_TYPE_LAB}」、「${CASE_ITEM_TYPE_RADIOLOGY}」或「${CASE_ITEM_TYPE_DRUG}」`
+            : `項目類型「${type}」不是有效選項；此列不會被轉換`,
+      });
+    }
+  }
+
+  return { labDrafts, radiologyDrafts, drugFluidDrafts, issues };
+}
+
 export function loadSnapshotFromDir(dir: string): NotionSnapshotBundle {
-  return {
+  const common = {
     cases: readRowsFile(join(dir, '02_case_scenarios.json')),
     rounds: readRowsFile(join(dir, '03_round_questions.json')),
-    radiologyDrafts: readRowsFile(join(dir, '04_case_radiology_drafts.json')),
-    drugFluidDrafts: readRowsFile(join(dir, '05_case_drug_fluid_regimens_drafts.json')),
     states: readRowsFile(join(dir, '06_case_states.json')),
     transitions: readRowsFile(join(dir, '07_case_transitions.json')),
-    labDrafts: readRowsFile(join(dir, '08_case_lab_results_drafts.json')),
     drugCatalog: readRowsFile(join(dir, '09_drug_catalog.json')),
     labCatalog: readRowsFile(join(dir, '10_lab_catalog.json')),
     radioCatalog: readRowsFile(join(dir, '11_radio_catalog.json')),
+  };
+
+  const unifiedPath = join(dir, CASE_ITEMS_SNAPSHOT_FILE);
+  if (existsSync(unifiedPath)) {
+    const split = splitCaseItems(readRowsFile(unifiedPath));
+    return {
+      ...common,
+      labDrafts: split.labDrafts,
+      radiologyDrafts: split.radiologyDrafts,
+      drugFluidDrafts: split.drugFluidDrafts,
+      loadIssues: split.issues,
+    };
+  }
+
+  return {
+    ...common,
+    radiologyDrafts: readRowsFile(join(dir, '04_case_radiology_drafts.json')),
+    drugFluidDrafts: readRowsFile(join(dir, '05_case_drug_fluid_regimens_drafts.json')),
+    labDrafts: readRowsFile(join(dir, '08_case_lab_results_drafts.json')),
   };
 }
 

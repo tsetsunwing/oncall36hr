@@ -4,9 +4,11 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { casePackFromCsvBundle } from '../src/content/casePack/codec';
 import {
+  CASE_ITEMS_SNAPSHOT_FILE,
   loadGameReferenceData,
   loadSnapshotFromDir,
   planNotionSync,
+  splitCaseItems,
   writeConvertedNotionOutputs,
   type NotionSnapshotBundle,
 } from './notion-sync-lib';
@@ -509,5 +511,92 @@ describe('Notion 快照驗證與轉換工具', () => {
     expect(secondWrite).toBe(true);
     expect(existsSync(backupDir)).toBe(true);
     expect(readFileSync(packPath, 'utf8')).toContain('srg-clean-test-01');
+  });
+
+  it('splitCaseItems 按項目類型拆分合併庫，補回舊標題欄位，並拒絕空白或無效類型', () => {
+    const result = splitCaseItems([
+      { id: 'a', 項目類型: '化驗結果', 項目名稱: 'Hb' },
+      { id: 'b', 項目類型: '影像報告', 項目名稱: 'CXR' },
+      { id: 'c', 項目類型: '藥物及輸液方案', 項目名稱: '0.9% Sodium Chloride' },
+      { id: 'd', 項目名稱: '未分類項目' },
+      { id: 'e', 項目類型: '其他', 項目名稱: '無效類型項目' },
+    ]);
+
+    expect(result.labDrafts.map((r) => r['結果項目'])).toEqual(['Hb']);
+    expect(result.radiologyDrafts.map((r) => r['檢查名稱'])).toEqual(['CXR']);
+    expect(result.drugFluidDrafts.map((r) => r['藥物／輸液名稱'])).toEqual([
+      '0.9% Sodium Chloride',
+    ]);
+    expect(result.issues).toHaveLength(2);
+    expect(result.issues.every((i) => i.severity === 'error' && i.field === '項目類型')).toBe(true);
+    expect(result.issues.map((i) => i.pageId)).toEqual(['d', 'e']);
+  });
+
+  it('合併庫快照（13_case_items.json）轉換結果與三個分開草稿庫一致', () => {
+    const legacy = makeCleanPositiveSnapshotFixture();
+    const dir = makeTmpDir();
+    const writeRows = (file: string, rows: readonly unknown[]): void => {
+      writeFileSync(join(dir, file), JSON.stringify({ results: rows }), 'utf8');
+    };
+
+    writeRows('02_case_scenarios.json', legacy.cases);
+    writeRows('03_round_questions.json', legacy.rounds);
+    writeRows('06_case_states.json', legacy.states);
+    writeRows('07_case_transitions.json', legacy.transitions);
+    writeRows('09_drug_catalog.json', legacy.drugCatalog);
+    writeRows('10_lab_catalog.json', legacy.labCatalog);
+    writeRows('11_radio_catalog.json', legacy.radioCatalog);
+
+    const unified = [
+      ...legacy.labDrafts.map(({ 結果項目, ...rest }) => ({
+        ...rest,
+        項目類型: '化驗結果',
+        項目名稱: String(結果項目),
+      })),
+      ...legacy.radiologyDrafts.map(({ 檢查名稱, ...rest }) => ({
+        ...rest,
+        項目類型: '影像報告',
+        項目名稱: String(檢查名稱),
+      })),
+      ...legacy.drugFluidDrafts.map(({ '藥物／方案': drugTitle, ...rest }) => ({
+        ...rest,
+        項目類型: '藥物及輸液方案',
+        項目名稱: String(drugTitle),
+      })),
+    ];
+    writeRows(CASE_ITEMS_SNAPSHOT_FILE, unified);
+
+    const fromUnified = planNotionSync(loadSnapshotFromDir(dir), REFS);
+    const fromLegacy = planNotionSync(legacy, REFS);
+
+    expect(fromUnified.issues).toEqual([]);
+    expect(fromUnified.convertedCases).toHaveLength(1);
+    expect(fromUnified.convertedCases[0]?.pack).toEqual(fromLegacy.convertedCases[0]?.pack);
+    expect(fromUnified.convertedCases[0]?.caseResults).toEqual(
+      fromLegacy.convertedCases[0]?.caseResults,
+    );
+  });
+
+  it('合併庫快照內項目類型無效時 planNotionSync 會回報錯誤並保留該 issue', () => {
+    const dir = makeTmpDir();
+    const writeRows = (file: string, rows: readonly unknown[]): void => {
+      writeFileSync(join(dir, file), JSON.stringify(rows), 'utf8');
+    };
+    const legacy = makeCleanPositiveSnapshotFixture();
+    writeRows('02_case_scenarios.json', legacy.cases);
+    writeRows('03_round_questions.json', []);
+    writeRows('06_case_states.json', legacy.states);
+    writeRows('07_case_transitions.json', legacy.transitions);
+    writeRows('09_drug_catalog.json', []);
+    writeRows('10_lab_catalog.json', legacy.labCatalog);
+    writeRows('11_radio_catalog.json', legacy.radioCatalog);
+    writeRows(CASE_ITEMS_SNAPSHOT_FILE, [{ id: 'orphan-item', 項目名稱: '未選類型' }]);
+
+    const plan = planNotionSync(loadSnapshotFromDir(dir), REFS);
+    expect(
+      plan.issues.some(
+        (i) => i.pageId === 'orphan-item' && i.field === '項目類型' && i.severity === 'error',
+      ),
+    ).toBe(true);
   });
 });
