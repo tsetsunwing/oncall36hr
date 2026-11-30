@@ -65,6 +65,8 @@ describe('掃描未完成時停頓', () => {
     const { engine, ctx, placed } = setup();
     const scanning = advance(engine, placed, 600).state;
     expect(ctOrder(scanning)?.status).toBe('RUNNING');
+    expect(ctOrder(scanning)?.sampleSnapshot).toBeUndefined();
+    expect(ctOrder(scanning)?.resultStatus).toBeNull();
     expect(awayOf(scanning, 'p1', ctx)).not.toBeNull();
 
     const arrested = arrest(scanning, ctx);
@@ -118,11 +120,13 @@ describe('掃描已完成、等報告時停頓', () => {
     const scanned = advance(engine, placed, SCAN_SEC + 10).state;
     expect(ctOrder(scanned)?.status).toBe('DONE');
     expect(ctOrder(scanned)?.resultStatus).toBe('PENDING');
+    expect(ctOrder(scanned)?.sampleSnapshot).toBeDefined();
     expect(reports(scanned)).toHaveLength(0);
 
     const arrested = arrest(scanned, ctx);
     expect(ctOrder(arrested)?.status).toBe('DONE');
     expect(ctOrder(arrested)?.resultStatus).toBe('PENDING');
+    expect(ctOrder(arrested)?.sampleSnapshot).toEqual(ctOrder(scanned)?.sampleSnapshot);
 
     const stillWaiting = advance(engine, arrested, REPORT_DELAY_SEC - 600).state;
     expect(reports(stillWaiting)).toHaveLength(0);

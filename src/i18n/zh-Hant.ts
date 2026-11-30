@@ -536,6 +536,8 @@ export const ui = {
         '未問過對比劑過敏及懷孕，放射科不會接受這張單。先做「問對比劑過敏及懷孕」。',
       PATIENT_NOT_TRANSPORTABLE: '病人仍在搶救中，不能送去做檢查。請先穩定病情。',
       ORDER_DUPLICATE: '這位病人已有同一項掃描在進行中，請先等候完成或取消。',
+      REPORT_CONTENT_MISSING:
+        '有檢查的報告時間已到，但遊戲資料尚未設定報告內容（資料待補充）。這不是臨床結果。',
       ORDER_NOT_CANCELLABLE: '這個 order 已經無法取消。',
       ORDER_UNKNOWN: '找不到這個 order。',
       ORDER_INVALID: '這個 order 無效。',

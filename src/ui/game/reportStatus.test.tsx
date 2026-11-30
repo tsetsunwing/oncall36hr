@@ -111,4 +111,36 @@ describe('報告狀態顯示', () => {
     expect(screen.queryByTestId('report-prototype-warning')).toBeNull();
     expect(screen.queryByTestId('report-missing-hint')).toBeNull();
   });
+
+  it('缺少內容時任何位置都不出現「報告已出」；有內容的報告則照常顯示', () => {
+    renderPanel(
+      [done({ resultStatus: 'REPORTED' })],
+      [
+        textReport({
+          orderId: 'o1',
+          text: REPORT_MISSING_TEXT,
+          contentStatus: 'MISSING',
+          reviewPending: false,
+          abnormal: false,
+        }),
+      ],
+    );
+    expect(document.body.textContent).not.toContain(ui.game.orders.resultStatus.REPORTED);
+    expect(document.body.textContent).toContain(ui.game.orders.reportMissing);
+  });
+
+  it('有內容的報告：訂單行顯示「報告已出」', () => {
+    renderPanel(
+      [done({ resultStatus: 'REPORTED' })],
+      [
+        textReport({
+          orderId: 'o1',
+          text: 'Reviewed text',
+          contentStatus: 'REVIEWED',
+          reviewPending: false,
+        }),
+      ],
+    );
+    expect(document.body.textContent).toContain(ui.game.orders.resultStatus.REPORTED);
+  });
 });

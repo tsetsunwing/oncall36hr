@@ -187,6 +187,14 @@ export function handleResultReport(
   };
   next = updateOrderLog(next, order.id, { resultText: reportSummaryText(report) });
 
+  // 缺內容不是臨床報告：護士不報「報告已出」，只給一則非臨床的資料缺口提示。
+  if (reportContentStatus(report) === 'MISSING') {
+    return {
+      state: next,
+      effects: [{ type: 'NOTICE', kind: 'REPORT_CONTENT_MISSING', tone: 'warn' }],
+    };
+  }
+
   const beat: Beat = {
     type: 'REPORT_LAB_READY',
     speaker: 'NURSE',

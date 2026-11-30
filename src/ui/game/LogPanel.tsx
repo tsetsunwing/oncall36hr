@@ -73,8 +73,11 @@ function OrderItem({
       <div className="order-sub">
         {order.timeLabel}
         {executorText(order)}
-        {order.resultStatus ? ` · ${o.resultStatus[order.resultStatus]}` : ''}
-        {report?.contentStatus === 'MISSING' ? ` · ${o.reportMissing}` : ''}
+        {report?.contentStatus === 'MISSING'
+          ? ` · ${o.reportMissing}`
+          : order.resultStatus
+            ? ` · ${o.resultStatus[order.resultStatus]}`
+            : ''}
         {eta ? ` · ${eta}` : ''}
       </div>
       {order.status === 'DONE' && (report ?? order.resultText) ? (
