@@ -174,11 +174,23 @@ describe('notion-sync 病例 Case Scenarios', () => {
     expect(errors).toContain('超出合理範圍 0–100');
   });
 
-  it('有關鍵處理但無時限、病房代碼無效為錯誤', () => {
+  it('有關鍵處理但無時限：未啟用病例只是警告（不編造時限），ACTIVE 病例為錯誤；病房代碼無效為錯誤', () => {
     const row = caseRow({ '關鍵處理時限（小時）': null, 病房代碼: '["NOPE"]' });
-    const errors = errorsOf(planNotionSync(snapshot([row]), REFS)).join('\n');
-    expect(errors).toContain('必須填關鍵處理時限');
-    expect(errors).toContain('不是 wards.ts 內的病房代碼');
+    const plan = planNotionSync(snapshot([row]), REFS);
+    expect(errorsOf(plan).join('\n')).not.toContain('關鍵處理時限');
+    expect(errorsOf(plan).join('\n')).toContain('不是 wards.ts 內的病房代碼');
+    const warnings = plan.issues.filter((i) => i.severity === 'warning').map((i) => i.reason);
+    expect(warnings.join('\n')).toContain('未填關鍵處理時限');
+    expect(plan.cases[0]?.criticalDeadlineHours).toBeNull();
+    const active = caseRow({
+      '關鍵處理時限（小時）': null,
+      遊戲啟用狀態: 'ACTIVE（已啟用）',
+      審核狀態: '臨床已審核',
+      技術驗證狀態: '驗證通過',
+    });
+    expect(errorsOf(planNotionSync(snapshot([active]), REFS)).join('\n')).toContain(
+      'ACTIVE 病例必須填寫',
+    );
   });
 
   it('化驗單位與目錄不符、名稱與目錄不完全相同均為錯誤（不模糊猜測）', () => {
@@ -623,8 +635,6 @@ function dietSnapshot(cases: NotionRow[]): NotionSnapshotBundle {
       diet(LOW_POTASSIUM_ID, 'Low potassium diet', { 互斥群組: '鉀飲食' }),
       diet(FLUID_RESTRICTION_ID, 'Fluid restriction', {
         參數單位: 'L/day',
-        參數下限: 0.5,
-        參數上限: 3,
       }),
     ],
   };
@@ -644,7 +654,11 @@ describe('notion-sync 飲食及 Action 目錄欄位', () => {
     const plan = planNotionSync(dietSnapshot([row]), REFS);
     expect(errorsOf(plan)).toEqual([]);
     const actions = plan.cases[0]?.phases.INITIAL.criticalActions ?? [];
-    expect(actions[2]?.param).toEqual({ value: 1.5, unit: 'L/day' });
+    expect(actions[2]?.param).toEqual({
+      value: 1.5,
+      unit: 'L/day',
+      normalized: { value: 1500, unit: 'mL/day' },
+    });
   });
 
   it('同一欄選兩種主飲食為互斥錯誤', () => {
@@ -654,7 +668,7 @@ describe('notion-sync 飲食及 Action 目錄欄位', () => {
     );
   });
 
-  it('Fluid restriction 缺數值或超出範圍為錯誤', () => {
+  it('Fluid restriction：只做格式驗證，不再有未經來源的範圍限制', () => {
     const run = (detail: string): string =>
       errorsOf(
         planNotionSync(
@@ -664,10 +678,37 @@ describe('notion-sync 飲食及 Action 目錄欄位', () => {
           REFS,
         ),
       ).join('\n');
-    expect(run('')).toContain('需要填數值及單位');
-    expect(run('1.5 L/min')).toContain('需要填數值及單位');
-    expect(run('9 L/day')).toContain('超出目錄輸入範圍');
-    expect(run('1.5 L/day')).toBe('');
+    expect(run('')).toContain('必須寫明數值、單位及時間');
+    expect(run('1.5 L/min')).toContain('必須寫明數值、單位及時間');
+    expect(run('1.5 L')).toContain('必須寫明數值、單位及時間');
+    expect(run('1.5')).toContain('必須寫明數值、單位及時間');
+    expect(run('abc')).toContain('不會猜測');
+    expect(run('0 L/day')).toContain('必須大於 0');
+    expect(run('1.25 L/day')).toContain('最多只可有一個小數位');
+    expect(run('-1 L/day')).toContain('無法辨識的文字');
+    expect(run('1.5 L/day 加水')).toContain('無法辨識的文字');
+    expect(run('1 L/day')).toBe('');
+    expect(run('1.2 L/day')).toBe('');
+    expect(run('1500 mL/day')).toBe('');
+    expect(run('9 L/day')).toBe('');
+    expect(run('0.2 L/day')).toBe('');
+  });
+
+  it('Fluid restriction 單位換算不改變限制量（1.2 L/day＝1200 mL/day）', () => {
+    const param = (detail: string) =>
+      planNotionSync(
+        dietSnapshot([critical(`${mention(FLUID_RESTRICTION_ID, 'Fluid restriction')} ${detail}`)]),
+        REFS,
+      ).cases[0]?.phases.INITIAL.criticalActions[0]?.param;
+    expect(param('1.2 L/day')).toEqual({
+      value: 1.2,
+      unit: 'L/day',
+      normalized: { value: 1200, unit: 'mL/day' },
+    });
+    expect(param('1200 mL/day')?.normalized).toEqual({ value: 1200, unit: 'mL/day' });
+    expect(param('1.2 L/day')?.normalized).toEqual(param('1200 mL/day')?.normalized);
+    expect(param('0.7 L/day')?.normalized?.value).toBe(700);
+    expect(param('2.3 L/day')?.normalized?.value).toBe(2300);
   });
 
   it('Action 目錄輸出作用方式、執行者、互斥群組；未填作用方式為警告', () => {

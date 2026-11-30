@@ -96,8 +96,11 @@ export interface ActionCandidate {
 }
 
 export interface ActionParam {
+  /** 作者原文的數值及單位。 */
   readonly value: number;
   readonly unit: string;
+  /** 單位屬可換算家族（例如 L/day）時，換算後的標準數值及單位；不可換算時為 null。 */
+  readonly normalized: { readonly value: number; readonly unit: string } | null;
 }
 
 export interface LabValueCandidate {
@@ -738,6 +741,54 @@ export function parseDoseDetail(detail: string): ParsedDoseDetail {
   return { dose, route, frequency, leftover: rest.replace(/[\s,，、；;|]+/gu, ' ').trim() };
 }
 
+const VOLUME_PER_DAY_UNITS: Readonly<Record<string, number>> = { 'ml/day': 1, 'l/day': 1000 };
+
+/**
+ * 每日液體量（例如 Fluid restriction）：數值必須大於 0、最多一個小數位，
+ * 單位只接受 L/day 或 mL/day（兩者都要寫明時間）；換算用整數運算，不產生浮點誤差。
+ * 通過只代表格式正確，不代表臨床上安全或合適。
+ */
+export function parseVolumePerDay(
+  name: string,
+  detail: string,
+  report: (severity: NotionIssueSeverity, reason: string) => void,
+): ActionParam | null {
+  const example = `例：${name} 1.5 L/day 或 ${name} 1500 mL/day`;
+  const match = /(?<![\d.])(\d+(?:\.\d+)?)\s*(mL|L)\s*\/\s*day(?![A-Za-z])/iu.exec(detail);
+  if (!match?.[1] || !match[2]) {
+    report(
+      'error',
+      `處理「${name}」必須寫明數值、單位及時間（${example}）；無法辨識「${detail}」，不會猜測`,
+    );
+    return null;
+  }
+  const leftover = detail
+    .replace(match[0], ' ')
+    .replace(/[\s,，、；;]+/gu, ' ')
+    .trim();
+  if (leftover !== '') {
+    report('error', `處理「${name}」有無法辨識的文字「${leftover}」，未能轉換`);
+    return null;
+  }
+  const decimals = /\.(\d+)/u.exec(match[1])?.[1] ?? '';
+  if (decimals.length > 1) {
+    report('error', `處理「${name}」數值「${match[1]}」最多只可有一個小數位（${example}）`);
+    return null;
+  }
+  const tenths = Math.round(Number(match[1]) * 10);
+  if (tenths <= 0) {
+    report('error', `處理「${name}」數值必須大於 0`);
+    return null;
+  }
+  const unit = match[2] === 'L' || match[2] === 'l' ? 'L/day' : 'mL/day';
+  const factor = VOLUME_PER_DAY_UNITS[unit.toLowerCase()] ?? 1;
+  return {
+    value: tenths / 10,
+    unit,
+    normalized: { value: (tenths * factor) / 10, unit: 'mL/day' },
+  };
+}
+
 function parseActionLine(
   line: string,
   byId: ReadonlyMap<string, CatalogEntry>,
@@ -850,26 +901,30 @@ function parseActionLine(
     .find((e): e is CatalogEntry => e?.kind === 'ACTION');
   const spec = actionEntry?.action;
   if (actionEntry && spec && spec.paramUnit !== '') {
-    const unitPattern = spec.paramUnit.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-    const paramMatch = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${unitPattern}(?![\\w/])`, 'iu').exec(
-      detail,
-    );
-    if (!paramMatch?.[1]) {
-      report(
-        'error',
-        `處理「${actionEntry.name}」需要填數值及單位（例：${actionEntry.name} 1.5 ${spec.paramUnit}）`,
-      );
+    if (VOLUME_PER_DAY_UNITS[spec.paramUnit.toLowerCase()]) {
+      param = parseVolumePerDay(actionEntry.name, detail, report);
     } else {
-      const value = Number(paramMatch[1]);
-      param = { value, unit: spec.paramUnit };
-      if (
-        (spec.paramMin !== null && value < spec.paramMin) ||
-        (spec.paramMax !== null && value > spec.paramMax)
-      ) {
+      const unitPattern = spec.paramUnit.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+      const paramMatch = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${unitPattern}(?![\\w/])`, 'iu').exec(
+        detail,
+      );
+      if (!paramMatch?.[1]) {
         report(
           'error',
-          `「${actionEntry.name}」數值 ${String(value)} ${spec.paramUnit} 超出目錄輸入範圍 ${String(spec.paramMin ?? '—')}–${String(spec.paramMax ?? '—')}（只是輸入防呆，來源待確認，不是臨床規則）`,
+          `處理「${actionEntry.name}」需要填數值及單位（例：${actionEntry.name} 1.5 ${spec.paramUnit}）`,
         );
+      } else {
+        const value = Number(paramMatch[1]);
+        param = { value, unit: spec.paramUnit, normalized: null };
+        if (
+          (spec.paramMin !== null && value < spec.paramMin) ||
+          (spec.paramMax !== null && value > spec.paramMax)
+        ) {
+          report(
+            'error',
+            `「${actionEntry.name}」數值 ${String(value)} ${spec.paramUnit} 超出目錄輸入範圍 ${String(spec.paramMin ?? '—')}–${String(spec.paramMax ?? '—')}（只是輸入防呆，不是臨床規則）`,
+          );
+        }
       }
     }
   }
@@ -1199,7 +1254,11 @@ function planCases(
     if (phases.INITIAL.symptoms.length === 0) err('初始｜症狀及徵象', '初始階段未填症狀及徵象');
     if (phases.INITIAL.rhythm === '') err('初始｜心律', '初始階段未選心律');
     if (phases.INITIAL.criticalActions.length > 0 && deadline === null) {
-      err('關鍵處理時限（小時）', '初始階段有關鍵處理，必須填關鍵處理時限（小時）');
+      const reason =
+        '初始階段有關鍵處理但未填關鍵處理時限（小時）：遊戲無法決定何時由初始轉入惡化。沒有臨床依據請保留空白，此病例維持待確認；程式不會自行假設';
+      if (mapActivation(str(row, '遊戲啟用狀態')) === 'ACTIVE')
+        err('關鍵處理時限（小時）', `${reason}；ACTIVE 病例必須填寫`);
+      else warn('關鍵處理時限（小時）', reason);
     }
     if (phaseHasContent(phases.WORSE) && phases.WORSE.criticalActions.length === 0) {
       warn('惡化｜關鍵處理（→穩定）', '有惡化階段內容但未填惡化關鍵處理；玩家將無法由惡化救返');
@@ -1481,9 +1540,6 @@ function planActions(snapshot: NotionSnapshotBundle, sink: IssueSink): ActionCat
     }
     if (duration !== null && duration < 0) {
       sink.add('error', DB_ACTION, row, name, '預計耗時（分鐘）', '耗時不可為負數');
-    }
-    if (paramUnit !== '' && (paramMin === null || paramMax === null)) {
-      sink.add('error', DB_ACTION, row, name, '參數下限', '有參數單位時必須填參數下限及上限');
     }
     if (paramMin !== null && paramMax !== null && paramMin > paramMax) {
       sink.add('error', DB_ACTION, row, name, '參數下限', '參數下限大於參數上限');
