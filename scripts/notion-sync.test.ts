@@ -193,6 +193,19 @@ describe('notion-sync 病例 Case Scenarios', () => {
     );
   });
 
+  it('疼痛欄名稱的 en dash 與 hyphen 寫法都能讀取，超出 0–10 為錯誤', () => {
+    const dash = planNotionSync(snapshot([caseRow({ '初始｜疼痛 0–10': 6 })]), REFS);
+    const hyphen = planNotionSync(
+      snapshot([caseRow({ '初始｜疼痛 0-10': 6, '惡化｜疼痛 0-10': 9 })]),
+      REFS,
+    );
+    expect(dash.cases[0]?.phases.INITIAL.pain).toBe(6);
+    expect(hyphen.cases[0]?.phases.INITIAL.pain).toBe(6);
+    expect(hyphen.cases[0]?.phases.WORSE.pain).toBe(9);
+    const bad = planNotionSync(snapshot([caseRow({ '初始｜疼痛 0-10': 11 })]), REFS);
+    expect(errorsOf(bad).join('\n')).toContain('疼痛分數 11 必須是 0–10');
+  });
+
   it('化驗單位與目錄不符、名稱與目錄不完全相同均為錯誤（不模糊猜測）', () => {
     const row = caseRow({ '初始｜化驗': 'K+ 3.1 mg/dL\nTroponin 40 ng/L' });
     const plan = planNotionSync(snapshot([row]), REFS);

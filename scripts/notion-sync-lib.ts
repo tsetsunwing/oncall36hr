@@ -976,6 +976,15 @@ function selectedTests(
   return out;
 }
 
+/** Notion 資料庫結構用「0–10」（en dash），資料列匯出時欄名常變成「0-10」（hyphen）；兩種都接受。 */
+export function painFieldName(row: NotionRow, prefix: string): string {
+  const dash = `${prefix}｜疼痛 0–10`;
+  const hyphen = `${prefix}｜疼痛 0-10`;
+  if (dash in row) return dash;
+  if (hyphen in row) return hyphen;
+  return dash;
+}
+
 function readPhase(
   row: NotionRow,
   phase: (typeof PHASES)[number],
@@ -1008,9 +1017,10 @@ function readPhase(
     }
     vitals[vital.key] = { min, max };
   }
-  const pain = num(row, `${phase.prefix}｜疼痛 0–10`);
+  const painField = painFieldName(row, phase.prefix);
+  const pain = num(row, painField);
   if (pain !== null && (pain < 0 || pain > 10)) {
-    report('error', `${phase.prefix}｜疼痛 0–10`, `疼痛分數 ${String(pain)} 必須係 0–10`);
+    report('error', painField, `疼痛分數 ${String(pain)} 必須是 0–10 的數值`);
   }
   const labField = `${phase.prefix}｜化驗`;
   const imgField = `${phase.prefix}｜影像及檢查`;
