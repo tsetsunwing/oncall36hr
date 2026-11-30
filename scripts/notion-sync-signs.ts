@@ -563,7 +563,7 @@ function planSettings(
       );
     }
 
-    if (item !== undefined && item.link === 'PAIN' && state !== undefined) {
+    if (item?.link === 'PAIN' && state !== undefined) {
       if (state === 'PRESENT') {
         if (sites.length !== 1) {
           err('部位', '疼痛項目必須選一個部位；多個部位請新增多列，每列各有部位及分數');
