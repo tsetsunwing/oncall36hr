@@ -419,6 +419,7 @@ function validateWardRefs(
   singleton('ARREST_ALERT');
   singleton('DEATH_SBAR');
   validateFamilyRefs(tables, ruleIds, add);
+  validateSignsSymptoms(tables['signs-symptoms'], add);
 
   tables['delegation-results'].forEach((row, i) => {
     row.items.forEach((item, j) => {
@@ -632,6 +633,44 @@ function validateAcls(
       if (count !== 1) add('death-process', '(根)', `步驟 ${step} 必須有且只有一列`);
     }
   }
+}
+
+/** 症狀及體徵目錄：同一個名稱、別名或 Notion 頁面不可指向兩個代碼；每個數值機制只可有一個專屬項目。 */
+export function validateSignsSymptoms(
+  rows: Tables['signs-symptoms'],
+  add: (table: string, path: string, message: string) => void,
+): void {
+  const pages = new Map<string, string>();
+  const labels = new Map<string, string>();
+  const mechanismOwner = new Map<string, string>();
+  const normalise = (raw: string): string => raw.toLowerCase().replace(/\s+/gu, '');
+  rows.forEach((row, i) => {
+    const at = String(i);
+    const priorPage = pages.get(row.notionPageId);
+    if (priorPage !== undefined) {
+      add('signs-symptoms', `${at}.notionPageId`, `Notion 頁面重複：${priorPage} 與 ${row.id}`);
+    }
+    pages.set(row.notionPageId, row.id);
+    for (const label of [row.nameZh, row.nameEn, ...row.aliases]) {
+      const key = normalise(label);
+      const prior = labels.get(key);
+      if (prior !== undefined && prior !== row.id) {
+        add(
+          'signs-symptoms',
+          `${at}.nameZh`,
+          `名稱或別名「${label}」同時指向 ${prior} 與 ${row.id}`,
+        );
+      }
+      labels.set(key, row.id);
+    }
+    if (row.link === 'AGITATION' || row.link === 'NAUSEA') {
+      const prior = mechanismOwner.get(row.link);
+      if (prior !== undefined) {
+        add('signs-symptoms', `${at}.link`, `數值機制 ${row.link} 已由 ${prior} 使用，不可重複`);
+      }
+      mechanismOwner.set(row.link, row.id);
+    }
+  });
 }
 
 function validateFamilyRefs(

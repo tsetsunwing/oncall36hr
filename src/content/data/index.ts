@@ -28,6 +28,7 @@ import requiredActions from './required-actions.json';
 import scoringModel from './scoring-model.json';
 import scoringRules from './scoring-rules.json';
 import selfCareActions from './self-care-actions.json';
+import signsSymptoms from './signs-symptoms.json';
 import subordinates from './subordinates.json';
 import trajectories from './trajectories.json';
 import treatmentDrugs from './treatment-drugs.json';
@@ -74,6 +75,7 @@ export const rawContent: RawContent = {
     'scoring-model': scoringModel,
     'scoring-rules': scoringRules,
     'self-care-actions': selfCareActions,
+    'signs-symptoms': signsSymptoms,
     subordinates: subordinates,
     trajectories: trajectories,
     'treatment-drugs': treatmentDrugs.rows,

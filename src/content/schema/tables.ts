@@ -27,6 +27,7 @@ import { familyScenarioSchema } from './familyTables';
 import { aclsTransitionSchema, deathProcessSchema } from './m5Tables';
 import { endingTagSchema, energyModelSchema, roundTopicSchema, selfCareSchema } from './m6Tables';
 import { requiredActionSchema, scoringModelSchema } from './m7Tables';
+import { signSymptomSchema } from './signSymptomTables';
 import { CSV_TABLE_NAMES, csvTableSchemas } from './csvTables';
 
 /**
@@ -69,6 +70,7 @@ export const TABLE_NAMES = [
   'scoring-model',
   'required-actions',
   'treatment-drugs',
+  'signs-symptoms',
   ...CSV_TABLE_NAMES,
 ] as const;
 
@@ -124,6 +126,7 @@ export const tableSchemas = {
   'scoring-model': z.array(scoringModelSchema),
   'required-actions': z.array(requiredActionSchema),
   'treatment-drugs': z.array(treatmentDrugSchema),
+  'signs-symptoms': z.array(signSymptomSchema),
   ...csvTableSchemas,
 } satisfies Record<TableName, z.ZodType<readonly ContentRecord[]>>;
 
