@@ -928,5 +928,20 @@
       "F": 0.8
     },
     "elderlyDelta": 0
+  },
+  {
+    "id": "cl",
+    "label": "Chloride",
+    "unit": "mmol/L",
+    "decimals": 0,
+    "ref": {
+      "low": 98,
+      "high": 107
+    },
+    "typical": {
+      "M": 102,
+      "F": 102
+    },
+    "elderlyDelta": 0
   }
 ]

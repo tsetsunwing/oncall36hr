@@ -404,4 +404,16 @@ describe('治療藥物彈窗', () => {
     expect(unknown.state.paused).not.toBeNull();
     expect(vitals(unknown.state)).toEqual(before);
   });
+
+  it('眼藥水製劑（(EYE)）唔會誤配到全身抗生素藥典項目', () => {
+    const eyeDrug = tables['treatment-drugs'].find(
+      (item) => item.id === 'levofloxacin-eye--anti-infective-eye-preparations--general-drugs',
+    );
+    expect(eyeDrug).toBeDefined();
+    if (!eyeDrug) return;
+    const run = place(fresh('eye-drop-sep'), eyeDrug.id, { value: 1, unit: 'mL' }, 'EYE');
+    const placed = orderOf(run.state);
+    expect(placed.catalogId).toBe('drug.unlisted');
+    expect(placed.params.drugFormularyId).toBeNull();
+  });
 });

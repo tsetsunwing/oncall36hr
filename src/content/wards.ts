@@ -111,8 +111,83 @@ export const OPEN_WARDS: readonly WardDef[] = WARD_LIST.filter((w) => w.phase ==
 
 export const DEFAULT_WARD_CODE = 'MED';
 
+/**
+ * 病房代碼 ↔ 會診部門（consult-departments.json）顯式映射。
+ * 兩邊各自保留獨立識別碼（例如病房 SRG 對部門 SURGERY）；無單一對應部門的病房記為 null。
+ */
+export const WARD_TO_CONSULT_DEPT: Readonly<Record<string, string | null>> = {
+  MED: null,
+  SRG: 'SURGERY',
+  CARD: 'CARDIOLOGY',
+  RESP: 'RESPIRATORY',
+  GI: 'GASTROENTEROLOGY',
+  ENDO: 'ENDOCRINOLOGY',
+  REN: 'NEPHROLOGY',
+  NEU: 'NEUROLOGY',
+  HAEM: 'HAEMATOLOGY',
+  ONC: 'ONCOLOGY',
+  RHE: 'RHEUMATOLOGY',
+  ID: 'INFECTIOUS_DISEASES',
+  GER: 'GERIATRICS',
+  DERM: null,
+  REHAB: null,
+  PALL: null,
+  CRS: 'COLORECTAL_SURGERY',
+  HBP: 'HPB_SURGERY',
+  EGI: 'UPPER_GI_SURGERY',
+  BR: 'BREAST_SURGERY',
+  VAS: 'VASCULAR_SURGERY',
+  NS: 'NEUROSURGERY',
+  CTS: 'CARDIOTHORACIC_SURGERY',
+  URO: 'UROLOGY',
+  ORT: 'ORTHOPAEDICS',
+  PRS: 'PLASTIC_SURGERY',
+  PS: null,
+  TXP: null,
+  BURN: null,
+  ISO: null,
+  OBS: 'OBSTETRICS_GYNAECOLOGY',
+  GYN: 'OBSTETRICS_GYNAECOLOGY',
+  LW: 'OBSTETRICS_GYNAECOLOGY',
+  ANTE: 'OBSTETRICS_GYNAECOLOGY',
+  POST: 'OBSTETRICS_GYNAECOLOGY',
+  GONC: 'OBSTETRICS_GYNAECOLOGY',
+  PAED: 'PAEDIATRICS',
+  PSY: 'PSYCHIATRY',
+  PSYGER: 'PSYCHIATRY',
+  OPH: 'OPHTHALMOLOGY',
+  ENT: 'ENT',
+  EMW: null,
+  DAY: null,
+  PVT: null,
+  ICU: 'ICU',
+  CCU: null,
+  HDU: null,
+  NICU: null,
+  PICU: null,
+  SCBU: null,
+  ASU: 'NEUROLOGY',
+  AED: 'AED',
+};
+
 export function wardDef(code: string): WardDef | undefined {
   return WARD_LIST.find((w) => w.code === code);
+}
+
+export function isWardCode(code: string): boolean {
+  return WARD_CODES.includes(code);
+}
+
+export function isWardOpen(code: string): boolean {
+  return wardDef(code)?.phase === 1;
+}
+
+export function consultDeptForWard(code: string): string | null {
+  return WARD_TO_CONSULT_DEPT[code] ?? null;
+}
+
+export function wardsForConsultDept(deptId: string): readonly string[] {
+  return WARD_CODES.filter((code) => WARD_TO_CONSULT_DEPT[code] === deptId);
 }
 
 /** 例如「內科病房 General Medicine Ward」 */

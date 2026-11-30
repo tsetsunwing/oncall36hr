@@ -24,6 +24,7 @@ import {
 } from '../orders/treatmentDrug';
 import { DRAIN_CATALOG_ID, normalizeDrainSite } from '../orders/drains';
 import { oxygenOrderRejected } from '../orders/oxygen';
+import { oxygenOrderMetaSchema } from '../orders/orderTypes';
 import { matchQuickPhrase } from '../orders/quickPhrase';
 import { nurseForBed } from '../ward/nurses';
 import { awayOf, contrastScreened } from '../case/away';
@@ -85,6 +86,7 @@ const placedParamsSchema = z
     treatmentDrugId: z.string().min(1).optional(),
     summary: z.string().min(1).optional(),
     site: z.string().min(1).max(80).optional(),
+    oxygen: oxygenOrderMetaSchema.optional(),
   })
   .strict();
 
@@ -159,6 +161,7 @@ function placeCatalog(
     ...(params.diluent ? { diluent: params.diluent } : {}),
     ...(params.volumeMl ? { volumeMl: params.volumeMl } : {}),
     ...(params.infuseOverMinutes ? { infuseOverMinutes: params.infuseOverMinutes } : {}),
+    ...(params.oxygen ? { oxygen: params.oxygen } : {}),
     ...(drainSite
       ? { site: drainSite, summary: params.summary ?? `Surgical drain ${drainSite}` }
       : params.summary

@@ -564,6 +564,14 @@ describe('病例：匯出與匯入', () => {
 
   it.each<[string, Row, RegExp]>([
     ['code 打錯', { code: 'XYZ' }, /code「XYZ」/u],
+    ['code LIMITED 被拒', { code: 'LIMITED' }, /code「LIMITED」/u],
+    ['code 空白唔再預設為 FULL', { code: '' }, /code「空白」/u],
+    ['wards 舊代碼 SURG 被拒', { wards: 'SURG' }, /wards「SURG」/u],
+    ['wards 舊代碼 AandE 被拒', { wards: 'AandE' }, /wards「AandE」/u],
+    ['年齡下限大於上限', { age_min: '80', age_max: '60' }, /age_min（80）不能大於 age_max（60）/u],
+    ['年齡與成人範圍交集為空', { age_min: '95', age_max: '100' }, /交集為空/u],
+    ['性別限制唔合法', { sex_constraint: 'X' }, /sex_constraint「X」/u],
+    ['情境難度唔合法', { difficulty: 'EXPERT' }, /difficulty「EXPERT」/u],
     ['診斷唔在名單', { diagnosis_id: 'not-a-disease' }, /diagnosis_id「not-a-disease」/u],
     ['主訴空白', { complaint: '' }, /complaint 空白/u],
     ['分鐘數唔係正數', { deteriorate_after_min: '-5' }, /deteriorate_after_min 必須係正數/u],
@@ -577,6 +585,50 @@ describe('病例：匯出與匯入', () => {
       true,
     );
     expect(snapshotData()).toEqual(before);
+  });
+
+  it('支援可選尾欄 age_min、age_max、sex_constraint、difficulty；舊 CSV 缺尾欄仍向後相容', () => {
+    addCase({
+      age_min: '50',
+      age_max: '75',
+      sex_constraint: 'F',
+      difficulty: 'INTERMEDIATE',
+    });
+    runCommand('cases:import', paths, NO_FLAGS, log);
+    const templates = readJson('case-templates.json') as Record<string, unknown>[];
+    const added = templates.find((item) => item.id === 'kit-test-case');
+    expect(added).toMatchObject({
+      ageMin: 50,
+      ageMax: 75,
+      sexConstraint: 'F',
+      difficulty: 'INTERMEDIATE',
+    });
+  });
+
+  it('舊 17 欄病例 CSV（無新尾欄）仍可正常匯入', () => {
+    const legacyColumns = CASE_COLUMNS.slice(0, 17);
+    runCommand('cases:export', paths, NO_FLAGS, log);
+    const rows = readReview('case-review.csv');
+    rows.push({
+      case_id: 'kit-legacy-17cols',
+      wards: 'MED|SRG',
+      name: '測試舊欄',
+      code: 'DNR',
+      complaint: '發燒',
+      diagnosis_id: 'pneumonia',
+      complexity: 'SCENARIO',
+      deteriorate_after_min: '10',
+      symptoms_initial: '發燒',
+      symptoms_deteriorating: '氣促',
+      death_cause: '心臟停頓',
+      arrest_rhythm: '',
+    });
+    writeReview('case-review.csv', legacyColumns, rows);
+    runCommand('cases:import', paths, NO_FLAGS, log);
+    const templates = readJson('case-templates.json') as Record<string, unknown>[];
+    const added = templates.find((item) => item.id === 'kit-legacy-17cols');
+    expect(added).toBeDefined();
+    expect(added?.difficulty).toBeUndefined();
   });
 });
 

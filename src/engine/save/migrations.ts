@@ -4,6 +4,11 @@
  */
 import { hashString } from '../core/rng';
 import { NORMAL_PUPILS, gcsForConsciousness } from '../case/patient';
+import {
+  normalizeOxygenHumidificationId,
+  normalizeOxygenTargetId,
+  spo2TargetRangeFor,
+} from '../orders/oxygen';
 
 export type RawState = Record<string, unknown>;
 export type Migration = (raw: RawState) => RawState;
@@ -359,6 +364,50 @@ function migrateV16toV17(raw: RawState): RawState {
   };
 }
 
+/**
+ * schema 17 → 18：結構化氧氣醫囑 params.oxygen（設定目標 SpO2 與加濕）。
+ * 舊存檔嘅氧氣醫囑保持無 params.oxygen（由 evaluateOxygenTargetMet 回報 NO_TARGET_SET，唔假造設定目標）；
+ * 若已有 params.oxygen 且含舊版目標或加濕 ID，則正規化為新標準 ID。
+ */
+function migrateV17toV18(raw: RawState): RawState {
+  const orders = (raw.orders ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const migratedOrders = Object.fromEntries(
+    Object.entries(orders).map(([id, order]) => {
+      if (!order) return [id, order];
+      const params = (order.params ?? {}) as Record<string, unknown>;
+      const ox = params.oxygen as Record<string, unknown> | undefined;
+      if (!ox || typeof ox !== 'object') return [id, order];
+      const normTarget =
+        typeof ox.spo2TargetId === 'string'
+          ? (normalizeOxygenTargetId(ox.spo2TargetId) ?? 'standard_94_98')
+          : 'standard_94_98';
+      const normHumid =
+        typeof ox.humidificationId === 'string'
+          ? (normalizeOxygenHumidificationId(ox.humidificationId) ?? 'none')
+          : 'none';
+      return [
+        id,
+        {
+          ...order,
+          params: {
+            ...params,
+            oxygen: {
+              ...ox,
+              spo2TargetId: normTarget,
+              spo2TargetRange: ox.spo2TargetRange ?? spo2TargetRangeFor(normTarget),
+              humidificationId: normHumid,
+            },
+          },
+        },
+      ];
+    }),
+  );
+  return {
+    ...raw,
+    orders: migratedOrders,
+  };
+}
+
 export const migrations: MigrationRegistry = {
   1: migrateV1toV2,
   2: migrateV2toV3,
@@ -376,6 +425,7 @@ export const migrations: MigrationRegistry = {
   14: migrateV14toV15,
   15: migrateV15toV16,
   16: migrateV16toV17,
+  17: migrateV17toV18,
 };
 
 export type MigrateResult =

@@ -18,6 +18,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { normToken, parseDrugEffectTables } from '../src/content/drugEffectRows';
+import { isWardCode } from '../src/content/wards';
 import {
   caseFsmSchema,
   caseTemplateSchema,
@@ -140,6 +141,10 @@ export const CASE_COLUMNS = [
   'death_cause',
   'symptoms_initial',
   'symptoms_deteriorating',
+  'age_min',
+  'age_max',
+  'sex_constraint',
+  'difficulty',
 ] as const;
 
 /** 已取消嘅欄（年齡、性別由遊戲隨機抽）。舊覆核表仍有就忽略並提示。 */
@@ -745,6 +750,10 @@ export function caseReviewRows(
       death_cause: textOf(template.deathCause),
       symptoms_initial: symptomsOf(template, fsm?.initial),
       symptoms_deteriorating: symptomsOf(template, worse),
+      age_min: typeof template.ageMin === 'number' ? String(template.ageMin) : '',
+      age_max: typeof template.ageMax === 'number' ? String(template.ageMax) : '',
+      sex_constraint: textOf(template.sexConstraint),
+      difficulty: textOf(template.difficulty),
     };
   });
 }
@@ -815,19 +824,73 @@ export function planCasesImport(input: CasesImportInput): Plan {
       fail(`diagnosis_id「${diagnosis || '空白'}」唔在名單（${DIAGNOSIS_IDS.join('、')}）`);
       continue;
     }
+    const wards = splitList(cellOf(values, 'wards'));
+    if (wards.length === 0) {
+      fail('wards 空白（需至少一個有效病房代碼）');
+      continue;
+    }
+    const badWards = wards.filter((w) => !isWardCode(w));
+    if (badWards.length > 0) {
+      fail(`wards「${badWards.join('、')}」不在病房標準代碼表（例如已轉用 SRG、AED）`);
+      continue;
+    }
     const complaint = cellOf(values, 'complaint');
     if (complaint === '') {
       fail('complaint 空白');
       continue;
     }
-    const code = cellOf(values, 'code') || 'FULL';
+    const code = cellOf(values, 'code');
     if (code !== 'FULL' && code !== 'DNR') {
-      fail(`code「${code}」只可以係 FULL 或 DNR`);
+      fail(`code「${code || '空白'}」只可以係 FULL 或 DNR（已移除 LIMITED 及預設補全）`);
       continue;
     }
     const complexity = cellOf(values, 'complexity') || 'COMPLEX';
     if (!['SIMPLE', 'COMPLEX', 'SCENARIO'].includes(complexity)) {
       fail(`complexity「${complexity}」只可以係 SIMPLE、COMPLEX 或 SCENARIO`);
+      continue;
+    }
+    const ageMinRaw = cellOf(values, 'age_min');
+    const ageMaxRaw = cellOf(values, 'age_max');
+    const sexRaw = cellOf(values, 'sex_constraint');
+    const difficultyRaw = cellOf(values, 'difficulty');
+
+    let ageMin: number | undefined;
+    if (ageMinRaw !== '') {
+      const parsed = Number(ageMinRaw);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 120) {
+        fail(`age_min「${ageMinRaw}」必須係 0–120 整數`);
+        continue;
+      }
+      ageMin = parsed;
+    }
+    let ageMax: number | undefined;
+    if (ageMaxRaw !== '') {
+      const parsed = Number(ageMaxRaw);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 120) {
+        fail(`age_max「${ageMaxRaw}」必須係 0–120 整數`);
+        continue;
+      }
+      ageMax = parsed;
+    }
+    if (ageMin !== undefined && ageMax !== undefined && ageMin > ageMax) {
+      fail(`age_min（${String(ageMin)}）不能大於 age_max（${String(ageMax)}）`);
+      continue;
+    }
+    if (Math.max(18, ageMin ?? 18) > Math.min(90, ageMax ?? 90)) {
+      fail('年齡限制與成人隨機範圍 [18, 90] 交集為空');
+      continue;
+    }
+    if (sexRaw !== '' && sexRaw !== 'M' && sexRaw !== 'F') {
+      fail(`sex_constraint「${sexRaw}」只可以係 M、F 或留空`);
+      continue;
+    }
+    if (
+      difficultyRaw !== '' &&
+      difficultyRaw !== 'BASIC' &&
+      difficultyRaw !== 'INTERMEDIATE' &&
+      difficultyRaw !== 'ADVANCED'
+    ) {
+      fail(`difficulty「${difficultyRaw}」只可以係 BASIC、INTERMEDIATE、ADVANCED 或留空`);
       continue;
     }
     const minutesRaw = cellOf(values, 'deteriorate_after_min') || '20';
@@ -878,10 +941,7 @@ export function planCasesImport(input: CasesImportInput): Plan {
       pastMedicalHistory: splitList(cellOf(values, 'past_history')),
       knownDiagnoses: splitList(cellOf(values, 'known_diagnoses')),
       complexity,
-      wards:
-        splitList(cellOf(values, 'wards')).length > 0
-          ? splitList(cellOf(values, 'wards'))
-          : ['MED'],
+      wards,
       allergies: splitList(cellOf(values, 'allergies')),
       diagnosisIds: [diagnosis],
       diagnosisTerms: splitList(complaint).length > 0 ? splitList(complaint) : [complaint],
@@ -891,6 +951,10 @@ export function planCasesImport(input: CasesImportInput): Plan {
       },
       reversibleCauseIds: splitList(cellOf(values, 'reversible_cause_ids')),
       deathCause: cellOf(values, 'death_cause') || '心臟停頓（死因待確認）',
+      ...(ageMin !== undefined ? { ageMin } : {}),
+      ...(ageMax !== undefined ? { ageMax } : {}),
+      ...(sexRaw === 'M' || sexRaw === 'F' ? { sexConstraint: sexRaw } : {}),
+      ...(difficultyRaw !== '' ? { difficulty: difficultyRaw } : {}),
     };
 
     const checkedTemplate = caseTemplateSchema.safeParse(template);

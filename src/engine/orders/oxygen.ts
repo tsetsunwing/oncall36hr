@@ -75,6 +75,159 @@ export type OxygenDeviceId = OxygenDevice['id'];
 
 export const VENTURI_FIO2 = [24, 28, 31, 35, 40, 60] as const;
 
+export const OXYGEN_SPO2_TARGET_IDS = [
+  'standard_94_98',
+  'copd_88_92',
+  'high_gt_95',
+  'full_100',
+] as const;
+export type OxygenSpo2TargetId = (typeof OXYGEN_SPO2_TARGET_IDS)[number];
+
+export const OXYGEN_HUMIDIFICATION_IDS = ['none', 'bubble', 'active'] as const;
+export type OxygenHumidificationId = (typeof OXYGEN_HUMIDIFICATION_IDS)[number];
+
+export interface Spo2TargetRange {
+  readonly low: number;
+  readonly high: number;
+  readonly exclusiveMin?: boolean | undefined;
+}
+
+export const OXYGEN_SPO2_TARGET_RANGES: Readonly<Record<OxygenSpo2TargetId, Spo2TargetRange>> = {
+  standard_94_98: { low: 94, high: 98 },
+  copd_88_92: { low: 88, high: 92 },
+  high_gt_95: { low: 95, high: 100, exclusiveMin: true },
+  full_100: { low: 100, high: 100 },
+};
+
+const LEGACY_SPO2_TARGET_MAP: Readonly<Record<string, OxygenSpo2TargetId>> = {
+  standard: 'standard_94_98',
+  standard_94_98: 'standard_94_98',
+  copd: 'copd_88_92',
+  copd_88_92: 'copd_88_92',
+  high: 'high_gt_95',
+  high_gt_95: 'high_gt_95',
+  full: 'full_100',
+  full_100: 'full_100',
+};
+
+const LEGACY_HUMIDIFICATION_MAP: Readonly<Record<string, OxygenHumidificationId>> = {
+  none: 'none',
+  cold: 'bubble',
+  bubble: 'bubble',
+  heated: 'active',
+  active: 'active',
+};
+
+export function normalizeOxygenTargetId(raw: string): OxygenSpo2TargetId | null {
+  return LEGACY_SPO2_TARGET_MAP[raw.trim()] ?? null;
+}
+
+export function normalizeOxygenHumidificationId(raw: string): OxygenHumidificationId | null {
+  return LEGACY_HUMIDIFICATION_MAP[raw.trim()] ?? null;
+}
+
+export function spo2TargetRangeFor(targetId: OxygenSpo2TargetId): Spo2TargetRange {
+  return OXYGEN_SPO2_TARGET_RANGES[targetId];
+}
+
+export interface OrderedOxygenMeta {
+  readonly deviceId: string;
+  readonly spo2TargetId: OxygenSpo2TargetId;
+  readonly spo2TargetRange: Spo2TargetRange;
+  readonly humidificationId: OxygenHumidificationId;
+  readonly venturiFio2Pct?: number | undefined;
+}
+
+export interface OxygenOrderLike {
+  readonly catalogId: string;
+  readonly status?: string;
+  readonly params: {
+    readonly oxygen?: OrderedOxygenMeta | undefined;
+  };
+}
+
+/** 讀取氧氣醫囑內「設定嘅 SpO2 目標」，絕唔會混用病人實測 SpO2。舊存檔冇結構化欄時回傳 null。 */
+export function getOrderedSpo2Target(order: OxygenOrderLike): OrderedOxygenMeta | null {
+  if (!oxygenDeviceByCatalog(order.catalogId)) return null;
+  return order.params.oxygen ?? null;
+}
+
+export type OxygenTargetEvalStatus =
+  | 'MET'
+  | 'BELOW_TARGET'
+  | 'ABOVE_TARGET'
+  | 'NO_TARGET_SET';
+
+export interface OxygenTargetEvaluation {
+  readonly status: OxygenTargetEvalStatus;
+  readonly met: boolean;
+  readonly setTargetId: OxygenSpo2TargetId | null;
+  readonly setRange: Spo2TargetRange | null;
+  readonly measuredSpo2: number | null;
+  readonly targetMatchesExpected: boolean;
+}
+
+/** 分別比較「醫囑設定目標」與「實測 SpO2」：判定係咪達標同係咪符合案例期望目標。 */
+export function evaluateOxygenTargetMet(
+  order: OxygenOrderLike | null | undefined,
+  measuredSpo2: number | null,
+  expectedTargetId?: OxygenSpo2TargetId,
+): OxygenTargetEvaluation {
+  const ordered = order ? getOrderedSpo2Target(order) : null;
+  if (!ordered) {
+    return {
+      status: 'NO_TARGET_SET',
+      met: false,
+      setTargetId: null,
+      setRange: null,
+      measuredSpo2,
+      targetMatchesExpected: false,
+    };
+  }
+  const targetMatchesExpected =
+    expectedTargetId === undefined ? true : ordered.spo2TargetId === expectedTargetId;
+  if (measuredSpo2 === null || !Number.isFinite(measuredSpo2)) {
+    return {
+      status: 'BELOW_TARGET',
+      met: false,
+      setTargetId: ordered.spo2TargetId,
+      setRange: ordered.spo2TargetRange,
+      measuredSpo2: null,
+      targetMatchesExpected,
+    };
+  }
+  const { low, high, exclusiveMin } = ordered.spo2TargetRange;
+  const aboveMin = exclusiveMin ? measuredSpo2 > low : measuredSpo2 >= low;
+  if (!aboveMin) {
+    return {
+      status: 'BELOW_TARGET',
+      met: false,
+      setTargetId: ordered.spo2TargetId,
+      setRange: ordered.spo2TargetRange,
+      measuredSpo2,
+      targetMatchesExpected,
+    };
+  }
+  if (measuredSpo2 > high) {
+    return {
+      status: 'ABOVE_TARGET',
+      met: false,
+      setTargetId: ordered.spo2TargetId,
+      setRange: ordered.spo2TargetRange,
+      measuredSpo2,
+      targetMatchesExpected,
+    };
+  }
+  return {
+    status: 'MET',
+    met: true,
+    setTargetId: ordered.spo2TargetId,
+    setRange: ordered.spo2TargetRange,
+    measuredSpo2,
+    targetMatchesExpected,
+  };
+}
+
 const HFNC_FLOW = { min: 10, max: 60 };
 const FIO2 = { min: 21, max: 100 };
 const PEEP = { min: 5, max: 20 };

@@ -35,6 +35,7 @@ export const POCT_SECTIONS = [
 
 const BY_RESULT: Record<string, ReportCategory> = {
   'res.rft': { bucket: 'laboratory', section: 'biochem' },
+  'res.ue': { bucket: 'laboratory', section: 'biochem' },
   'res.troponin': { bucket: 'laboratory', section: 'biochem' },
   'res.cbc': { bucket: 'laboratory', section: 'haem' },
   'res.crossmatch': { bucket: 'laboratory', section: 'haem' },
@@ -188,6 +189,7 @@ export const TEST_ACTION_ORDER: Record<string, readonly string[]> = {
   ],
   biochem: [
     'lab.rft',
+    'lab.ue',
     'lab.troponin',
     'lab.lft',
     'lab.bone',

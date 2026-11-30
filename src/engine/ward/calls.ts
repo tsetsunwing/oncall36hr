@@ -6,6 +6,7 @@ import { isWardPatientActive } from './departure';
 import { patientTokens, vitalTokens } from '../chat/dialogue';
 import { renderTemplate } from '../chat/tokens';
 import { createPatientState } from '../case/caseModule';
+import { hasDemographicIntersection } from '../case/demographics';
 import type { CallResponseEffect, CallTemplateRow, CaseTemplateRow } from '../case/tables';
 import type { Reduction } from '../core/events';
 import type { EngineContext } from '../core/module';
@@ -105,7 +106,14 @@ function admitNewPatient(
   const used = new Set(Object.values(state.patients).map((p) => p.hidden.caseTemplateId));
   const all = ctx.tables['case-templates'];
   const eligible = all.filter(
-    (t) => t.wards.includes(state.ward.code) && t.complexity !== 'SCENARIO',
+    (t) =>
+      t.wards.includes(state.ward.code) &&
+      t.complexity !== 'SCENARIO' &&
+      hasDemographicIntersection(ctx.config, {
+        ageMin: t.ageMin,
+        ageMax: t.ageMax,
+        sexConstraint: t.sexConstraint,
+      }),
   );
   const pool: CaseTemplateRow[] = eligible.filter(
     (t) => !used.has(t.id) && t.complexity === 'COMPLEX',

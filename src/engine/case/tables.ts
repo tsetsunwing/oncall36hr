@@ -54,9 +54,13 @@ export interface CaseTemplateRow {
   fsmId: string;
   bed: number;
   complexity: 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
+  difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | undefined;
   /** 邊啲病房會出呢個病例（src/content/wards.ts 嘅代碼） */
   wards: readonly string[];
-  /** 年齡同性別唔喺病例內寫死，開局由遊戲隨機抽（見 engine/case/demographics.ts） */
+  /** 年齡同性別預設由遊戲隨機抽；可選設定限制（見 engine/case/demographics.ts） */
+  ageMin?: number | undefined;
+  ageMax?: number | undefined;
+  sexConstraint?: 'M' | 'F' | undefined;
   demographics: { name: string; code: 'FULL' | 'DNR' };
   presentingComplaint: string;
   /** Explicitly known to the player; never derive from hidden diagnoses. */

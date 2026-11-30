@@ -39,6 +39,7 @@ export interface CasePackTransition {
 
 export interface CasePackLabRow {
   readonly testRef: string;
+  readonly resultId?: string;
   readonly required: boolean;
   readonly stateKey: string;
   readonly analyte: string;
@@ -49,6 +50,7 @@ export interface CasePackLabRow {
 
 export interface CasePackRadiology {
   readonly studyRef: string;
+  readonly resultId?: string;
   readonly required: boolean;
   readonly stateKey: string;
   readonly textReport: string;
@@ -114,8 +116,12 @@ export interface CasePack {
     readonly searchTerms: readonly string[];
   };
   readonly patient: {
-    readonly codeStatus: string;
-    readonly complexity: string;
+    readonly codeStatus: 'FULL' | 'DNR';
+    readonly complexity: 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
+    readonly difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
+    readonly ageMin?: number;
+    readonly ageMax?: number;
+    readonly sexConstraint?: 'M' | 'F';
     readonly complaint: string;
     readonly allergies: readonly string[];
     readonly symptomsInitial: readonly string[];

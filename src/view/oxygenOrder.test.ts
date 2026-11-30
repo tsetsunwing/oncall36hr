@@ -46,6 +46,12 @@ describe('氧氣治療組句', () => {
     expect(nasal.text).not.toContain('(');
     expect(nasal.params.summary).toBe(nasal.text);
     expect(nasal.params.dose).toEqual({ value: 4, unit: 'L/min' });
+    expect(nasal.params.oxygen).toEqual({
+      deviceId: 'nc',
+      spo2TargetId: 'standard_94_98',
+      spo2TargetRange: { low: 94, high: 98 },
+      humidificationId: 'none',
+    });
   });
 
   it('超出範圍不改寫數字，也不落單', () => {

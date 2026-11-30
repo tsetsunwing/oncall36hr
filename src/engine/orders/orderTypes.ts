@@ -1,5 +1,22 @@
 import { z } from 'zod';
 import { gateRecordSchema } from '../gate/gateTypes';
+import { OXYGEN_HUMIDIFICATION_IDS, OXYGEN_SPO2_TARGET_IDS } from './oxygen';
+
+export const oxygenOrderMetaSchema = z
+  .object({
+    deviceId: z.string().min(1),
+    spo2TargetId: z.enum(OXYGEN_SPO2_TARGET_IDS),
+    spo2TargetRange: z
+      .object({
+        low: z.number().min(0).max(100),
+        high: z.number().min(0).max(100),
+        exclusiveMin: z.boolean().optional(),
+      })
+      .strict(),
+    humidificationId: z.enum(OXYGEN_HUMIDIFICATION_IDS),
+    venturiFio2Pct: z.number().min(21).max(100).optional(),
+  })
+  .strict();
 
 export const ORDER_STATUSES = [
   'PENDING_PARSE',
@@ -63,6 +80,8 @@ export const orderSchema = z
         summary: z.string().min(1).optional(),
         /** 外科引流位置，由玩家填寫。舊存檔沒有。 */
         site: z.string().min(1).optional(),
+        /** 結構化氧氣醫囑（設定目標、加濕、裝置）。舊存檔沒有此欄，靠 migration/相容層處理。 */
+        oxygen: oxygenOrderMetaSchema.optional(),
       })
       .strict(),
     /**

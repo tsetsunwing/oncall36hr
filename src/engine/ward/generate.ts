@@ -3,6 +3,12 @@
  * 全部隨機來自 events／staff／calls 分流，所以同 seed 必定生成同一個病房。
  */
 import { createPatientState } from '../case/caseModule';
+import {
+  effectiveDemographicBounds,
+  fitsDemographicConstraint,
+  hasDemographicIntersection,
+  type PatientDemographics,
+} from '../case/demographics';
 import type { CaseTemplateRow, DifficultyProfileRow } from '../case/tables';
 import { enqueue } from '../core/eventQueue';
 import type { EngineConfig } from '../core/config';
@@ -46,6 +52,52 @@ export function bedsOf(ctx: EngineContext): number[] {
   const beds: number[] = [];
   for (const row of ctx.tables['ward-layout']) if (row.kind === 'BED') beds.push(row.bed);
   return beds.sort((a, b) => a - b);
+}
+
+export interface TemplateSkipItem {
+  readonly templateId: string;
+  readonly reason: string;
+}
+
+export interface TemplateFilterReport {
+  readonly eligible: readonly CaseTemplateRow[];
+  readonly skipped: readonly TemplateSkipItem[];
+}
+
+/** 依年齡／性別限制與設定的交集篩選病例；無交集者一律寫入 skipped，絕不靜默放寬。 */
+export function filterWardTemplatesWithReport(
+  templates: readonly CaseTemplateRow[],
+  config: EngineConfig,
+): TemplateFilterReport {
+  const eligible: CaseTemplateRow[] = [];
+  const skipped: TemplateSkipItem[] = [];
+  for (const t of templates) {
+    const bounds = effectiveDemographicBounds(config, {
+      ageMin: t.ageMin,
+      ageMax: t.ageMax,
+      sexConstraint: t.sexConstraint,
+    });
+    if (bounds.valid) {
+      eligible.push(t);
+    } else {
+      skipped.push({ templateId: t.id, reason: bounds.reason ?? '年齡或性別條件無交集' });
+    }
+  }
+  return { eligible, skipped };
+}
+
+/** 只挑選符合既定病人年齡與性別的病例模板，不符者排除，絕不靜默放寬。 */
+export function matchTemplatesForPatient(
+  templates: readonly CaseTemplateRow[],
+  demographics: PatientDemographics,
+): CaseTemplateRow[] {
+  return templates.filter((t) =>
+    fitsDemographicConstraint(demographics, {
+      ageMin: t.ageMin,
+      ageMax: t.ageMax,
+      sexConstraint: t.sexConstraint,
+    }),
+  );
 }
 
 function pickTemplates(
@@ -104,10 +156,26 @@ export function generateWard(
   // 只抽屬於呢個病房嘅病例；病房冇專屬病例就退回全表，唔會出現空病房
   const wardCode = state.ward.code;
   const inWard = tables['case-templates'].filter((t) => t.wards.includes(wardCode));
-  const pool = inWard.length > 0 ? inWard : tables['case-templates'];
-  const templates = pickTemplates(cursor, pool, occupied.length, ratio);
+  const rawPool = inWard.length > 0 ? inWard : tables['case-templates'];
+  const report = filterWardTemplatesWithReport(rawPool, config);
+  if (rawPool.length > 0 && report.eligible.length === 0) {
+    const reasons = report.skipped.map((s) => `${s.templateId}: ${s.reason}`).join('; ');
+    throw new Error(`病房 ${wardCode} 無任何符合年齡／性別限制的可用病例：${reasons}`);
+  }
+  const templates = pickTemplates(cursor, report.eligible, occupied.length, ratio);
   const forced = tables['case-templates'].find((t) => t.id === forcedCaseId);
-  if (forced && templates.length > 0) templates[0] = forced;
+  if (forced) {
+    if (
+      !hasDemographicIntersection(config, {
+        ageMin: forced.ageMin,
+        ageMax: forced.ageMax,
+        sexConstraint: forced.sexConstraint,
+      })
+    ) {
+      throw new Error(`指定病例 ${forced.id} 的年齡／性別限制與設定無交集`);
+    }
+    if (templates.length > 0) templates[0] = forced;
+  }
 
   let next: GameState = { ...state, rng: cursor.rng };
   occupied.forEach((bed, index) => {

@@ -46,7 +46,7 @@ const SETUP_FIELDS: {
     hint: '現階段只有內科及外科；其餘日後開放',
     options: [
       { value: 'MED', label: '內科病房 MED' },
-      { value: 'SURG', label: '外科病房 SURG' },
+      { value: 'SRG', label: '外科病房 SRG' },
     ],
   },
   {
@@ -136,7 +136,7 @@ export function SetupScreen({
   onBack: () => void;
 }) {
   const summary = `你的選擇：${
-    setup.ward === 'MED' ? '內科病房 MED' : '外科病房 SURG'
+    setup.ward === 'MED' ? '內科病房 MED' : '外科病房 SRG'
   } · ${setup.rank} · ${
     setup.difficulty === 'EASY' ? '簡單' : setup.difficulty === 'HARD' ? '困難' : '中等'
   } · ${setup.shift === 'NIGHT' ? '夜班 NIGHT' : '日班 DAY'}`;

@@ -2,7 +2,15 @@
  * 氧氣治療彈窗組句。括號說明只留在打開的清單；聊天與行動記錄用短標籤。
  * 數值超出範圍時不落單，也不改寫玩家輸入。
  */
-import { oxygenDeviceById, oxygenOrderRejected, VENTURI_FIO2, type OxygenDeviceId } from '@/engine';
+import {
+  oxygenDeviceById,
+  oxygenOrderRejected,
+  spo2TargetRangeFor,
+  VENTURI_FIO2,
+  type OxygenDeviceId,
+  type OxygenHumidificationId,
+  type OxygenSpo2TargetId,
+} from '@/engine';
 import { shortOptionLabel } from './drugOrder';
 import type { PlacedOrderParams } from './types';
 
@@ -18,17 +26,17 @@ export const OXYGEN_DEVICE_OPTIONS = [
 ] as const satisfies readonly { id: OxygenDeviceId; phrase: string }[];
 
 export const OXYGEN_TARGETS = [
-  { id: 'standard', phrase: '94–98% (Standard patient)' },
-  { id: 'copd', phrase: '88–92% (COPD / Type II respiratory failure risk)' },
-  { id: 'high', phrase: '>95% (Pregnancy / specific conditions)' },
-  { id: 'full', phrase: '100% (Cardiac arrest / severe trauma / carbon monoxide)' },
-] as const;
+  { id: 'standard_94_98', phrase: '94–98% (Standard patient)' },
+  { id: 'copd_88_92', phrase: '88–92% (COPD / Type II respiratory failure risk)' },
+  { id: 'high_gt_95', phrase: '>95% (Pregnancy / specific conditions)' },
+  { id: 'full_100', phrase: '100% (Cardiac arrest / severe trauma / carbon monoxide)' },
+] as const satisfies readonly { id: OxygenSpo2TargetId; phrase: string }[];
 
 export const OXYGEN_HUMIDIFICATION = [
   { id: 'none', phrase: 'None' },
-  { id: 'cold', phrase: 'Cold water bubble humidifier' },
-  { id: 'heated', phrase: 'Heated humidification (HFNC / mechanical ventilation)' },
-] as const;
+  { id: 'bubble', phrase: 'Cold water bubble humidifier' },
+  { id: 'active', phrase: 'Heated humidification (HFNC / mechanical ventilation)' },
+] as const satisfies readonly { id: OxygenHumidificationId; phrase: string }[];
 
 export const OXYGEN_CHECKS = ['titrate', 'wean', 'meals', 'abg', 'oximetry'] as const;
 export type OxygenCheckId = (typeof OXYGEN_CHECKS)[number];
@@ -129,6 +137,7 @@ export function buildOxygenOrder(draft: OxygenDraft): OxygenBuild {
   const parts = ['Oxygen therapy', device.shortLabel];
   let dose: PlacedOrderParams['dose'] = null;
   let rate: PlacedOrderParams['rate'];
+  let venturiFio2Pct: number | undefined;
 
   if (device.kind === 'flow') {
     const flow = parsePlainNumber(draft.flow);
@@ -140,6 +149,7 @@ export function buildOxygenOrder(draft: OxygenDraft): OxygenBuild {
     if (!chosen || !VENTURI_FIO2.some((value) => value === chosen.fio2)) {
       return { ok: false, error: 'incomplete' };
     }
+    venturiFio2Pct = chosen.fio2;
     dose = { value: chosen.fio2, unit: '%' };
     parts.push(shortOptionLabel(chosen.phrase));
   } else if (device.kind === 'hfnc') {
@@ -172,6 +182,13 @@ export function buildOxygenOrder(draft: OxygenDraft): OxygenBuild {
       route: null,
       ...(rate ? { rate } : {}),
       summary,
+      oxygen: {
+        deviceId: device.id,
+        spo2TargetId: target.id,
+        spo2TargetRange: spo2TargetRangeFor(target.id),
+        humidificationId: humid.id,
+        ...(venturiFio2Pct !== undefined ? { venturiFio2Pct } : {}),
+      },
     },
   };
 }

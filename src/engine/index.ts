@@ -126,13 +126,49 @@ export { caseModule } from './case/caseModule';
 export { composeOrderLabel } from './orders/label';
 export {
   OXYGEN_DEVICES,
+  OXYGEN_HUMIDIFICATION_IDS,
+  OXYGEN_SPO2_TARGET_IDS,
+  OXYGEN_SPO2_TARGET_RANGES,
   VENTURI_FIO2,
+  evaluateOxygenTargetMet,
+  getOrderedSpo2Target,
+  normalizeOxygenHumidificationId,
+  normalizeOxygenTargetId,
   oxygenDeviceByCatalog,
   oxygenDeviceById,
   oxygenOrderRejected,
+  spo2TargetRangeFor,
+  type OrderedOxygenMeta,
   type OxygenDevice,
   type OxygenDeviceId,
+  type OxygenHumidificationId,
+  type OxygenSpo2TargetId,
+  type OxygenTargetEvalStatus,
+  type OxygenTargetEvaluation,
+  type Spo2TargetRange,
 } from './orders/oxygen';
+export {
+  evaluateFluidComplete,
+  normalizeFluidSolutionId,
+  type FluidCompletionEvaluation,
+  type FluidCompletionRule,
+} from './orders/fluid';
+export {
+  effectiveDemographicBounds,
+  fitsDemographicConstraint,
+  hasDemographicIntersection,
+  pickDemographics,
+  type DemographicConstraint,
+  type PatientDemographics,
+} from './case/demographics';
+export {
+  filterWardTemplatesWithReport,
+  matchTemplatesForPatient,
+  plannedCallCount,
+  shiftSeconds,
+  type TemplateFilterReport,
+  type TemplateSkipItem,
+} from './ward/generate';
 export { DRAIN_CATALOG_ID, normalizeDrainSite } from './orders/drains';
 export { matchQuickPhrase, normalizePhrase } from './orders/quickPhrase';
 export { meanArterialPressure, computeMews, type MewsResult } from './case/mews';
@@ -219,7 +255,6 @@ export { wardModule } from './ward/wardModule';
 export { subordinateOrderModule } from './ward/delegation';
 export { nurseForBed } from './ward/nurses';
 export { reachableRanks, skippedRanks } from './ward/consult';
-export { plannedCallCount, shiftSeconds } from './ward/generate';
 export {
   CALL_RESPONSES,
   DELEGATION_TASKS,

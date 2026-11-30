@@ -12,7 +12,11 @@ export const IV_FLUID_OPTIONS = [
     solutions: ['0.9% Sodium Chloride'],
   },
   { id: 'd5', label: '5% Dextrose (D5)', solutions: ['D5'] },
-  { id: 'hartmanns', label: "Hartmann's", solutions: ["Hartmann's"] },
+  {
+    id: 'lactated_ringer',
+    label: "Lactated Ringer's (Hartmann's)",
+    solutions: ['lactated_ringer'],
+  },
   {
     id: 'half',
     label: '1/2:1/2 (0.45% Sodium Chloride + 2.5% Dextrose)',

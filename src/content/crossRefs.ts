@@ -1,10 +1,13 @@
 /** T-F 內容驗證：交叉引用檢查（implementation-plan §15）。只讀 data，唔含遊戲邏輯。 */
+import type { GameConfig } from './schema/config';
 import type { ContentIssue } from './schema/issues';
 import { ENDING_REASONS, ROUND_CATEGORIES, SELF_CARE_IDS } from './schema/m6Tables';
 import { ACLS_ACTIONS } from './schema/m2Tables';
 import { CONCERN_CATEGORIES } from './schema/m3Tables';
 import { DEATH_STEPS } from './schema/m5Tables';
 import type { Tables } from './schema/tables';
+import { WARD_CODES, WARD_TO_CONSULT_DEPT } from './wards';
+import { ANTIBIOTIC_CLASS_MAPPINGS, ANTIBIOTIC_DRUG_ENTRIES } from './antibioticClasses';
 
 const RESULT_TYPES: readonly string[] = [
   'LAB_BLOOD',
@@ -18,7 +21,7 @@ const RESULT_TYPES: readonly string[] = [
 ];
 const RESULT_TOKEN = /^(vital|rhythm|mews|patient)\./;
 
-export function validateCrossReferences(tables: Tables): ContentIssue[] {
+export function validateCrossReferences(tables: Tables, config?: GameConfig): ContentIssue[] {
   const issues: ContentIssue[] = [];
   const add = (table: string, path: string, message: string) => {
     issues.push({ table, path, message });
@@ -29,6 +32,7 @@ export function validateCrossReferences(tables: Tables): ContentIssue[] {
   const rhythmIds = ids(tables.rhythms);
   const catalogIds = ids(tables['order-catalog']);
   const formularyIds = ids(tables.formulary);
+  const wardCodeSet = new Set(WARD_CODES);
   const allFsmStates = new Set(tables['case-fsm'].flatMap((f) => Object.keys(f.states)));
   const fsmById = new Map(tables['case-fsm'].map((f) => [f.id, f]));
 
@@ -56,6 +60,33 @@ export function validateCrossReferences(tables: Tables): ContentIssue[] {
   });
 
   tables['case-templates'].forEach((tpl, i) => {
+    for (const ward of tpl.wards) {
+      if (!wardCodeSet.has(ward)) {
+        add('case-templates', `${String(i)}.wards`, `未知病房代碼（必須來自 wards.ts）：${ward}`);
+      }
+    }
+    if (config) {
+      const demo = config.patient.demographics;
+      const effectiveMin = Math.max(demo.ageMin, tpl.ageMin ?? Number.NEGATIVE_INFINITY);
+      const effectiveMax = Math.min(demo.ageMax, tpl.ageMax ?? Number.POSITIVE_INFINITY);
+      if (effectiveMin > effectiveMax) {
+        add(
+          'case-templates',
+          `${String(i)}.ageMin`,
+          `年齡約束 [${String(tpl.ageMin ?? '-∞')}, ${String(tpl.ageMax ?? '+∞')}] 與系統設定 [${String(demo.ageMin)}, ${String(demo.ageMax)}] 無有效交集`,
+        );
+      }
+      if (
+        (tpl.sexConstraint === 'F' && demo.femaleShare <= 0) ||
+        (tpl.sexConstraint === 'M' && demo.femaleShare >= 1)
+      ) {
+        add(
+          'case-templates',
+          `${String(i)}.sexConstraint`,
+          `性別約束 ${tpl.sexConstraint} 與系統 femaleShare=${String(demo.femaleShare)} 無有效交集`,
+        );
+      }
+    }
     const fsm = fsmById.get(tpl.fsmId);
     if (!fsm) {
       add('case-templates', `${String(i)}.fsmId`, `未知 case-fsm：${tpl.fsmId}`);
@@ -212,8 +243,74 @@ export function validateCrossReferences(tables: Tables): ContentIssue[] {
   validateAcls(tables, add);
   validateShift(tables, add);
   validateScoring(tables, add);
+  validateClinicalAlignments(tables, add);
 
   return issues;
+}
+
+function validateClinicalAlignments(
+  tables: Tables,
+  add: (table: string, path: string, message: string) => void,
+) {
+  const deptIds = new Set(tables['consult-departments'].map((r) => r.id));
+  if (deptIds.size > 0) {
+    for (const code of WARD_CODES) {
+      if (!(code in WARD_TO_CONSULT_DEPT)) {
+        add('consult-departments', `wardMap.${code}`, `病房 ${code} 缺少顯式會診部門映射`);
+        continue;
+      }
+      const mapped = WARD_TO_CONSULT_DEPT[code];
+      if (mapped !== null && mapped !== undefined && !deptIds.has(mapped)) {
+        add('consult-departments', `wardMap.${code}`, `未知會診部門映射：${mapped}`);
+      }
+    }
+  }
+
+  const catalogById = new Map(tables['order-catalog'].map((r) => [r.id, r]));
+  const formularyById = new Map(tables.formulary.map((r) => [r.id, r]));
+  const treatmentIds = new Set(tables['treatment-drugs'].map((r) => r.id));
+
+  // RFT 與 U&E 必須分開且無別名重疊
+  const rft = catalogById.get('lab.rft');
+  const ue = catalogById.get('lab.ue');
+  if (rft && ue) {
+    if (rft.resultId && ue.resultId && rft.resultId === ue.resultId) {
+      add('order-catalog', 'lab.ue.resultId', 'lab.ue 不可以與 lab.rft 共用同一個 resultId');
+    }
+    const rftAliases = new Set(rft.aliases.map((a) => a.toLowerCase()));
+    for (const alias of ue.aliases) {
+      if (rftAliases.has(alias.toLowerCase())) {
+        add('order-catalog', 'lab.ue.aliases', `lab.ue 與 lab.rft 共用別名：${alias}`);
+      }
+    }
+  }
+
+  // 抗生素顯式對照表驗證（全表存在時檢查）
+  if (formularyById.size > 0 && catalogById.size > 0 && treatmentIds.size > 0) {
+    for (const entry of ANTIBIOTIC_DRUG_ENTRIES) {
+      const form = formularyById.get(entry.formularyId);
+      const cat = catalogById.get(entry.catalogId);
+      if (!form) {
+        add('formulary', entry.formularyId, `抗生素對照缺少 formulary 條目：${entry.formularyId}`);
+      } else if (form.catalogId !== entry.catalogId) {
+        add('formulary', entry.formularyId, `formulary ${entry.formularyId} 對應 catalogId 不符`);
+      }
+      if (!cat) {
+        add('order-catalog', entry.catalogId, `抗生素對照缺少 order-catalog 條目：${entry.catalogId}`);
+      }
+      if (!treatmentIds.has(entry.treatmentDrugId)) {
+        add('treatment-drugs', entry.treatmentDrugId, `抗生素對照缺少 treatment-drugs 條目：${entry.treatmentDrugId}`);
+      }
+    }
+    const knownDrugs = new Set(ANTIBIOTIC_DRUG_ENTRIES.map((e) => e.drugId));
+    for (const cls of ANTIBIOTIC_CLASS_MAPPINGS) {
+      for (const m of cls.members) {
+        if (!knownDrugs.has(m)) {
+          add('formulary', cls.classRef, `抗生素類別 ${cls.classRef} 引用未知成員：${m}`);
+        }
+      }
+    }
+  }
 }
 
 const REQUIRED_RULES: readonly string[] = [
