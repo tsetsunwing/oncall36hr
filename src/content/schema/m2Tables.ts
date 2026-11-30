@@ -86,6 +86,8 @@ export const caseFsmSchema = z
           trajectory: id,
           /** M5：進入呢個狀態即心臟停頓，初始節律由呢度指定（必須係無脈搏 rhythm） */
           arrest: z.object({ rhythm: id }).strict().optional(),
+          /** 惡化階段：病例有可逆病因同 worseToArrestMin 時，呢個狀態內相關數值會逐步漂向心停閾值 */
+          worsening: z.boolean().optional(),
           /** 評估疼痛時用嘅分數（0–10）。冇寫＝0。唔會由 AI 產生。 */
           pain: z.number().int().min(0).max(10).optional(),
           /** 煩躁 0–3（0＝平靜）。冇寫＝0。 */
@@ -130,10 +132,7 @@ export const caseTemplateSchema = z
     /** 明確可公開的病史及診斷；與隱藏病例診斷分開。 */
     pastMedicalHistory: z.array(z.string().min(1)).optional(),
     knownDiagnoses: z.array(z.string().min(1)).optional(),
-    /** 病人組生成用：簡單／複雜個案（T12 比例、T13 職級複雜度）；冇寫＝複雜 */
-    /** SCENARIO：劇本式個案（例如心臟停頓），唔會被隨機病房生成揀中 */
-    complexity: z.enum(['SIMPLE', 'COMPLEX', 'SCENARIO']).default('COMPLEX'),
-    /** 可選情境難度（BASIC / INTERMEDIATE / ADVANCED），與 complexity 獨立。 */
+    /** 可選情境難度（BASIC / INTERMEDIATE / ADVANCED）。 */
     difficulty: z.enum(['BASIC', 'INTERMEDIATE', 'ADVANCED']).optional(),
     /** 邊啲病房會出呢個病例（病房代碼見 src/content/wards.ts）；開局只抽中你所屬病房嘅病例 */
     wards: z.array(z.string().min(1)).min(1).default(['MED']),
@@ -145,6 +144,11 @@ export const caseTemplateSchema = z
     symptomsByState: z.record(id, z.array(z.string().min(1))),
     /** M5：心臟停頓時真正存在嘅可逆病因（H's and T's，T1）；對應 `reversible-causes` 表 id */
     reversibleCauseIds: z.array(id).default([]),
+    /**
+     * 進入惡化階段（FSM 狀態 worsening）後，幾多分鐘內相關數值漂到可逆病因心停閾值並觸發心臟停頓。
+     * 冇寫＝呢個病例唔用數值漂移，心停仍按 FSM 轉移條件決定。
+     */
+    worseToArrestMin: z.number().positive().optional(),
     /** M5：死亡證明預填嘅死因文字（虛構病例內容；死亡後先顯示） */
     deathCause: z.string().min(1).default('心臟停頓（死因待確認）'),
   })

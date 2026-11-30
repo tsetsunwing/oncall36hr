@@ -9,7 +9,7 @@ import {
   hasDemographicIntersection,
   type PatientDemographics,
 } from '../case/demographics';
-import type { CaseTemplateRow, DifficultyProfileRow } from '../case/tables';
+import type { CaseTemplateRow, EngineTables } from '../case/tables';
 import { enqueue } from '../core/eventQueue';
 import type { EngineConfig } from '../core/config';
 import type { EngineContext } from '../core/module';
@@ -36,16 +36,6 @@ export function shiftSeconds(config: EngineConfig, mode: Mode): number {
 export function plannedCallCount(config: EngineConfig, mode: Mode, uplift: number): number {
   const hours = shiftSeconds(config, mode) / 3600;
   return Math.round(config.phone.baseCallsPerHour * hours * (1 + uplift));
-}
-
-export function effectiveComplexity(
-  profile: DifficultyProfileRow,
-  rankLevel: number,
-  profiles: readonly DifficultyProfileRow[],
-): { level: number; ratio: number } {
-  const level = Math.max(profile.complexityLevel, rankLevel);
-  const source = profiles.find((p) => p.complexityLevel === level) ?? profile;
-  return { level, ratio: source.complexRatio };
 }
 
 export function bedsOf(ctx: EngineContext): number[] {
@@ -100,28 +90,29 @@ export function matchTemplatesForPatient(
   );
 }
 
+/**
+ * 隨機病房／新收症唔會抽中「劇本式」病例：由初始狀態起 100% 必定心臟停頓嘅病例（例如末期病人、
+ * 固定 VF 劇本），佢哋只可以經指定病例（forcedCaseId）或情境模式開局。
+ */
+export function isRandomPoolEligible(template: CaseTemplateRow, tables: EngineTables): boolean {
+  const fsm = tables['case-fsm'].find((f) => f.id === template.fsmId);
+  if (!fsm) return true;
+  return !fsm.transitions.some(
+    (tr) => tr.from === fsm.initial && fsm.states[tr.to]?.arrest !== undefined && tr.p === 1,
+  );
+}
+
 function pickTemplates(
   cursor: RngCursor,
   all: readonly CaseTemplateRow[],
   count: number,
-  complexRatio: number,
 ): CaseTemplateRow[] {
-  const complex = cursor.shuffle(
-    'events',
-    all.filter((t) => t.complexity === 'COMPLEX'),
-  );
-  const simple = cursor.shuffle(
-    'events',
-    all.filter((t) => t.complexity === 'SIMPLE'),
-  );
-  const wantComplex = Math.min(complex.length, Math.round(count * complexRatio));
-  const wantSimple = Math.min(simple.length, count - wantComplex);
-  const chosen = [...complex.slice(0, wantComplex), ...simple.slice(0, wantSimple)];
-  // 先用未揀中嘅模板填滿；模板少過床位時（例如外科病房暫時只有幾個病例）就重複使用
-  const fill = [...complex.slice(wantComplex), ...simple.slice(wantSimple)];
+  const shuffled = cursor.shuffle('events', [...all]);
+  const chosen = shuffled.slice(0, count);
+  // 模板少過床位時（例如外科病房暫時只有幾個病例）就重複使用
   let index = 0;
-  while (chosen.length < count && fill.length > 0) {
-    const next = fill[index % fill.length];
+  while (chosen.length < count && shuffled.length > 0) {
+    const next = shuffled[index % shuffled.length];
     if (next) chosen.push(next);
     index += 1;
   }
@@ -136,13 +127,6 @@ export function generateWard(
   const { tables, config } = ctx;
   const profile = tables['difficulty-profiles'].find((p) => p.id === state.difficulty);
   if (!profile) return state;
-  const rankRow = tables['rank-complexity'].find((r) => r.id === state.playerRank);
-  const { ratio } = effectiveComplexity(
-    profile,
-    rankRow?.complexityLevel ?? 1,
-    tables['difficulty-profiles'],
-  );
-
   const cursor = new RngCursor(state.rng);
   const beds = bedsOf(ctx);
   const count = Math.min(
@@ -157,12 +141,15 @@ export function generateWard(
   const wardCode = state.ward.code;
   const inWard = tables['case-templates'].filter((t) => t.wards.includes(wardCode));
   const rawPool = inWard.length > 0 ? inWard : tables['case-templates'];
-  const report = filterWardTemplatesWithReport(rawPool, config);
+  const report = filterWardTemplatesWithReport(
+    rawPool.filter((t) => isRandomPoolEligible(t, tables)),
+    config,
+  );
   if (rawPool.length > 0 && report.eligible.length === 0) {
     const reasons = report.skipped.map((s) => `${s.templateId}: ${s.reason}`).join('; ');
     throw new Error(`病房 ${wardCode} 無任何符合年齡／性別限制的可用病例：${reasons}`);
   }
-  const templates = pickTemplates(cursor, report.eligible, occupied.length, ratio);
+  const templates = pickTemplates(cursor, report.eligible, occupied.length);
   const forced = tables['case-templates'].find((t) => t.id === forcedCaseId);
   if (forced) {
     if (

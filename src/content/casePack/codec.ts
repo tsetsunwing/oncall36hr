@@ -12,7 +12,6 @@ import { joinPipe, parseCsvRecords, splitPipe, toCsv } from './csvText';
 import { CASE_PACK_VERSION, type CasePack, type CasePackAbxRegimen } from './types';
 
 const VALID_CODE_STATUS = new Set(['FULL', 'DNR']);
-const VALID_COMPLEXITY = new Set(['SIMPLE', 'COMPLEX', 'SCENARIO']);
 const VALID_DIFFICULTY = new Set(['BASIC', 'INTERMEDIATE', 'ADVANCED']);
 const VALID_VENTURI_IDS = new Set(VENTURI_OPTIONS.map((v) => v.id));
 const DEFAULT_ADULT_AGE_MIN = 18;
@@ -26,16 +25,6 @@ function validateCodeStatus(raw: string, sourceLabel: string): 'FULL' | 'DNR' {
     );
   }
   return val as 'FULL' | 'DNR';
-}
-
-function validateComplexity(raw: string, sourceLabel: string): 'SIMPLE' | 'COMPLEX' | 'SCENARIO' {
-  const val = raw.trim();
-  if (!VALID_COMPLEXITY.has(val)) {
-    throw new Error(
-      `${sourceLabel}：無效 complexity「${val || '(空)'}」，只允許 SIMPLE / COMPLEX / SCENARIO`,
-    );
-  }
-  return val as 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
 }
 
 function validateDifficulty(
@@ -186,7 +175,6 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
       'name_en',
       'search_terms',
       'code_status',
-      'complexity',
       'complaint',
       'allergies',
       'symptoms_initial',
@@ -207,7 +195,6 @@ export function casePackToCsvBundle(pack: CasePack): CasePackCsvBundle {
         pack.diagnosis.nameEn,
         joinPipe(pack.diagnosis.searchTerms),
         pack.patient.codeStatus,
-        pack.patient.complexity,
         pack.patient.complaint,
         joinPipe(pack.patient.allergies),
         joinPipe(pack.patient.symptomsInitial),
@@ -624,7 +611,6 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
   const metaSource = 'case-pack-meta.csv 第 2 行';
   const wardCode = validateWard(cell(meta, 'ward_code'), metaSource);
   const codeStatus = validateCodeStatus(cell(meta, 'code_status'), metaSource);
-  const complexity = validateComplexity(cell(meta, 'complexity'), metaSource);
   const difficulty = validateDifficulty(meta.difficulty, metaSource);
   const demoConstraints = validateDemographicConstraints(
     meta.age_min,
@@ -647,7 +633,6 @@ export function casePackFromCsvBundle(files: Partial<CasePackCsvBundle>): CasePa
     },
     patient: {
       codeStatus,
-      complexity,
       ...(difficulty ? { difficulty } : {}),
       ...demoConstraints,
       complaint: cell(meta, 'complaint'),
@@ -685,6 +670,7 @@ function stripLegacyDemographics(
   const copy: Record<string, unknown> = { ...patient };
   delete copy.age;
   delete copy.sex;
+  delete copy.complexity;
   return copy as unknown as CasePack['patient'];
 }
 
@@ -716,10 +702,6 @@ export function casePackFromJson(text: string): CasePack {
   const cleanedPatient = stripLegacyDemographics(rawPatient as CasePack['patient'] | undefined);
   const codeStatus = validateCodeStatus(
     rawPatient ? strField(rawPatient, 'codeStatus') : '',
-    srcLabel,
-  );
-  const complexity = validateComplexity(
-    rawPatient ? strField(rawPatient, 'complexity') : '',
     srcLabel,
   );
   const rawDiff = rawPatient?.difficulty;
@@ -824,7 +806,6 @@ export function casePackFromJson(text: string): CasePack {
         pastHistory: [],
       }),
       codeStatus,
-      complexity,
       ...(difficulty ? { difficulty } : {}),
       ...demoConstraints,
       bindPatientName: false,

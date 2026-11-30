@@ -95,7 +95,6 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
       presentingComplaint: '發燒',
       pastMedicalHistory: [],
       knownDiagnoses: [],
-      complexity: 'SIMPLE',
       wards: ['MED'],
       allergies: [],
       diagnosisIds: ['pneumonia'],

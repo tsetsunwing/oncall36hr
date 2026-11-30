@@ -16,7 +16,6 @@ import {
   ALLERGY_CHIPS,
   ATTAINMENT_KEYS,
   CODE_STATUS_OPTIONS,
-  COMPLEXITY_OPTIONS,
   CONSCIOUSNESS_OPTIONS,
   CXR_REPORT_PRESETS,
   CXR_REPORT_TEXT,
@@ -427,22 +426,6 @@ export function CreatorPage() {
                   onChange={(codeStatus) => {
                     if (codeStatus !== 'FULL' && codeStatus !== 'DNR') return;
                     updatePack({ ...pack, patient: { ...pack.patient, codeStatus } });
-                  }}
-                />
-                <SelectField
-                  label="複雜度（系統結構）"
-                  value={pack.patient.complexity}
-                  options={COMPLEXITY_OPTIONS}
-                  allowEmpty={false}
-                  onChange={(complexity) => {
-                    if (
-                      complexity !== 'SIMPLE' &&
-                      complexity !== 'COMPLEX' &&
-                      complexity !== 'SCENARIO'
-                    ) {
-                      return;
-                    }
-                    updatePack({ ...pack, patient: { ...pack.patient, complexity } });
                   }}
                 />
                 <SelectField

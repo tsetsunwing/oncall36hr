@@ -74,7 +74,7 @@ describe('搶救 ViewModel', () => {
       expect(json, secret).not.toContain(secret);
     }
     const resus = selectGameView(state, env).resus;
-    const thrombosis = resus?.causes.find((c) => c.id === 'cause.thrombosis');
+    const thrombosis = resus?.causes.find((c) => c.id === 'cause.thrombosis-coronary');
     expect(thrombosis?.checked).toBe(false);
     expect(resus?.causes.length).toBeGreaterThanOrEqual(8);
     expect(new Set(resus?.causes.map((c) => c.group))).toEqual(new Set(['H', 'T']));

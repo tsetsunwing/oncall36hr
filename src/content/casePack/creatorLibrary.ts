@@ -189,12 +189,6 @@ export const CODE_STATUS_OPTIONS: readonly Option[] = [
   { id: 'DNR', label: 'DNR（不作心肺復甦）' },
 ];
 
-export const COMPLEXITY_OPTIONS: readonly Option[] = [
-  { id: 'SIMPLE', label: 'SIMPLE（簡單，參與病房比例）' },
-  { id: 'COMPLEX', label: 'COMPLEX（複雜，參與病房比例）' },
-  { id: 'SCENARIO', label: 'SCENARIO（固定劇本，不參與隨機生成）' },
-];
-
 export const SCENARIO_DIFFICULTY_OPTIONS: readonly Option[] = [
   { id: 'BASIC', label: 'BASIC（基礎）' },
   { id: 'INTERMEDIATE', label: 'INTERMEDIATE（進階）' },

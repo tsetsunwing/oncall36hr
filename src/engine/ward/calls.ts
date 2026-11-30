@@ -7,7 +7,7 @@ import { patientTokens, vitalTokens } from '../chat/dialogue';
 import { renderTemplate } from '../chat/tokens';
 import { createPatientState } from '../case/caseModule';
 import { hasDemographicIntersection } from '../case/demographics';
-import type { CallResponseEffect, CallTemplateRow, CaseTemplateRow } from '../case/tables';
+import type { CallResponseEffect, CallTemplateRow } from '../case/tables';
 import type { Reduction } from '../core/events';
 import type { EngineContext } from '../core/module';
 import type { GameState } from '../core/state';
@@ -23,7 +23,7 @@ import {
 } from './callStore';
 import { logIncomingCall } from './callLog';
 import { interrupt } from './pharmacyCall';
-import { bedsOf } from './generate';
+import { bedsOf, isRandomPoolEligible } from './generate';
 import { addPatientFlag, moveTo, patientAtBed } from './movement';
 import { nurseForBed } from './nurses';
 import { RngCursor } from './rngCursor';
@@ -108,18 +108,15 @@ function admitNewPatient(
   const eligible = all.filter(
     (t) =>
       t.wards.includes(state.ward.code) &&
-      t.complexity !== 'SCENARIO' &&
+      isRandomPoolEligible(t, ctx.tables) &&
       hasDemographicIntersection(ctx.config, {
         ageMin: t.ageMin,
         ageMax: t.ageMax,
         sexConstraint: t.sexConstraint,
       }),
   );
-  const pool: CaseTemplateRow[] = eligible.filter(
-    (t) => !used.has(t.id) && t.complexity === 'COMPLEX',
-  );
-  const fallback = eligible.filter((t) => !used.has(t.id));
-  const choices = pool.length > 0 ? pool : fallback.length > 0 ? fallback : [...eligible];
+  const unused = eligible.filter((t) => !used.has(t.id));
+  const choices = unused.length > 0 ? unused : [...eligible];
   const template = choices[cursor.int('calls', 0, choices.length)];
   if (!template) return undefined;
   const index =

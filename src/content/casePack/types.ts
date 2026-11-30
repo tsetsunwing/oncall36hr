@@ -117,7 +117,6 @@ export interface CasePack {
   };
   readonly patient: {
     readonly codeStatus: 'FULL' | 'DNR';
-    readonly complexity: 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
     readonly difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
     readonly ageMin?: number;
     readonly ageMax?: number;

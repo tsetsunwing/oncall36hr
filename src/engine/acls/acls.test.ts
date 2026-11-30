@@ -285,10 +285,10 @@ describe('H 同 T：檢查同處理', () => {
     let s = untilArrest(start('ht-1', 'acs-vf-01'));
     s = give(s, 'cpr', 10);
     s = give(s, 'ecg', 400);
-    expect(onlyResus(s.state)?.checkedCauses).toContain('cause.thrombosis');
-    expect(onlyResus(s.state)?.treatedCauses).not.toContain('cause.thrombosis');
+    expect(onlyResus(s.state)?.checkedCauses).toContain('cause.thrombosis-coronary');
+    expect(onlyResus(s.state)?.treatedCauses).not.toContain('cause.thrombosis-coronary');
     s = give(s, 'alteplase', 200);
-    expect(onlyResus(s.state)?.treatedCauses).toContain('cause.thrombosis');
+    expect(onlyResus(s.state)?.treatedCauses).toContain('cause.thrombosis-coronary');
   });
 });
 

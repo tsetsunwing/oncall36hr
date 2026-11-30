@@ -37,6 +37,7 @@ export interface CaseFsmRow {
       {
         trajectory: string;
         arrest?: { rhythm: string } | undefined;
+        worsening?: boolean | undefined;
         pain?: number | undefined;
         agitation?: number | undefined;
         nausea?: number | undefined;
@@ -53,7 +54,6 @@ export interface CaseTemplateRow {
   id: string;
   fsmId: string;
   bed: number;
-  complexity: 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
   difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' | undefined;
   /** 邊啲病房會出呢個病例（src/content/wards.ts 嘅代碼） */
   wards: readonly string[];
@@ -71,6 +71,8 @@ export interface CaseTemplateRow {
   diagnosisTerms: readonly string[];
   symptomsByState: Readonly<Record<string, readonly string[]>>;
   reversibleCauseIds: readonly string[];
+  /** 惡化階段內漂到可逆病因心停閾值嘅時間（分鐘）；冇寫＝唔用數值漂移 */
+  worseToArrestMin?: number | undefined;
   deathCause: string;
 }
 
@@ -551,6 +553,15 @@ export interface AclsModelRow {
   };
 }
 
+export interface CauseMonitor {
+  kind: 'VITAL' | 'LAB';
+  key: string;
+  direction: 'BELOW' | 'ABOVE';
+  threshold: number;
+  unit: string;
+  companions?: readonly { key: VitalKey; threshold: number }[] | undefined;
+}
+
 export interface AclsCauseRow {
   id: string;
   kind: 'CAUSE';
@@ -558,6 +569,7 @@ export interface AclsCauseRow {
   group: 'H' | 'T';
   checkCatalogIds: readonly string[];
   treatCatalogIds: readonly string[];
+  monitor: CauseMonitor;
   reviewStatus: ReviewStatus;
   note: string;
 }

@@ -1,11 +1,19 @@
 /**
- * Notion 工作區快照 → 驗證與遊戲內容轉換工具（純函式計畫 + 檔案 I/O）。
+ * Notion 工作區快照 → 驗證與候選內容轉換（純函式計畫 + 檔案 I/O）。
+ *
+ * 快照＝Notion 資料庫查詢結果（每個資料庫一個 JSON 陣列，列內以欄位名稱為 key）：
+ *   02_case_scenarios.json  病例 Case Scenarios（四個病程階段全部在同一列）
+ *   03_round_questions.json 巡房題 Round Questions（四選一選擇題）
+ *   09_drug_catalog.json    Drug｜藥物及輸液目錄
+ *   10_lab_catalog.json     Lab｜化驗檢查目錄
+ *   11_radio_catalog.json   Radio｜影像及其他檢查目錄
  *
  * 安全不變量：
- * - 三態嚴格分離：審核狀態（reviewStatus）、技術驗證狀態、遊戲啟用狀態（activation）獨立管理。
- * - 待臨床審核（PENDING_CLINICAL_REVIEW）項目絕不自動升格為 REVIEWED 或 ACTIVE。
- * - 缺值、缺報告、單位不符、U&E vs RFT 混淆、未拆分複合醫囑、缺結構化狀態轉移條件等，
- *   一律精確回報來源資料庫、Notion Page ID、欄位與原因，絕不猜測或偽造正常結果。
+ * - 三態嚴格分離：審核狀態、技術驗證狀態、遊戲啟用狀態各自獨立；待臨床審核項目絕不自動升格。
+ * - Notion 草稿不含遊戲 id（遊戲 id 於所有 Notion 草稿完成後在遊戲程式碼內建立），
+ *   所以輸出係「以名稱為本」嘅候選檔，唔會直接覆寫 src/content/data。
+ * - 缺值、單位不符、對應不到目錄、5H5T 設定不完整等，一律精確回報來源資料庫、Page ID、欄位及原因，
+ *   絕不猜測或偽造正常結果。
  * - 只讀快照並輸出候選檔／報告；寫入前先備份，任一錯誤即中止寫入。
  */
 import {
@@ -17,29 +25,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import {
-  CONSCIOUSNESS_OPTIONS,
-  RHYTHM_OPTIONS,
-  VITAL_BANDS,
-  investigationByCatalogId,
-  normalizeFluidSolutionRef,
-} from '../src/content/casePack/creatorLibrary';
-import { compileCasePackResults, type CaseResultDraft } from '../src/content/casePack/caseResults';
-import {
-  casePackToCsvBundle,
-  casePackToJson,
-  type CasePackCsvBundle,
-} from '../src/content/casePack/codec';
-import type {
-  CasePack,
-  CasePackFluid,
-  CasePackLabRow,
-  CasePackRadiology,
-  CasePackState,
-  CasePackTransition,
-} from '../src/content/casePack/types';
 import { isWardCode } from '../src/content/wards';
-import { ROUND_CATEGORIES, roundTopicSchema } from '../src/content/schema/m6Tables';
 import type { Tables } from '../src/content/schema/tables';
 
 export type NotionIssueSeverity = 'error' | 'warning';
@@ -55,7 +41,7 @@ export interface NotionIssue {
 }
 
 export interface NotionRow {
-  readonly id: string;
+  readonly id?: string;
   readonly url?: string;
   readonly [key: string]: unknown;
 }
@@ -63,54 +49,218 @@ export interface NotionRow {
 export interface NotionSnapshotBundle {
   readonly cases: readonly NotionRow[];
   readonly rounds: readonly NotionRow[];
-  readonly radiologyDrafts: readonly NotionRow[];
-  readonly drugFluidDrafts: readonly NotionRow[];
-  readonly states: readonly NotionRow[];
-  readonly transitions: readonly NotionRow[];
-  readonly labDrafts: readonly NotionRow[];
   readonly drugCatalog: readonly NotionRow[];
   readonly labCatalog: readonly NotionRow[];
   readonly radioCatalog: readonly NotionRow[];
-  readonly loadIssues?: readonly NotionIssue[] | undefined;
 }
 
-export interface RoundTopicCandidate {
-  readonly mode: 'UPDATE_EXISTING' | 'CREATE_NEW';
-  readonly pageId: string;
-  readonly topic: Record<string, unknown>;
+export interface GameReferenceData {
+  readonly rhythms: Tables['rhythms'];
+  readonly aclsTransitions: Tables['acls-transitions'];
 }
 
-export interface ConvertedCaseOutput {
-  readonly caseId: string;
+export type PhaseId = 'INITIAL' | 'STABILISING' | 'STABLE' | 'WORSE';
+export type VitalKey = 'sbp' | 'dbp' | 'hr' | 'rr' | 'spo2' | 'temp';
+export type CatalogKind = 'DRUG' | 'LAB' | 'RADIO';
+
+export interface VitalRange {
+  readonly min: number | null;
+  readonly max: number | null;
+}
+
+export interface CatalogMatch {
+  readonly kind: CatalogKind;
+  readonly name: string;
   readonly pageId: string;
-  readonly pack: CasePack;
-  readonly csvBundle: CasePackCsvBundle;
-  readonly caseResults: readonly CaseResultDraft[];
-  readonly compileIssues: readonly string[];
+}
+
+export interface ActionCandidate {
+  readonly text: string;
+  readonly catalog: readonly CatalogMatch[];
+}
+
+export interface LabValueCandidate {
+  readonly text: string;
+  readonly name: string;
+  readonly value: number | null;
+  readonly unit: string;
+  readonly panel: string;
+  readonly catalog: CatalogMatch | null;
+}
+
+export interface ImagingCandidate {
+  readonly text: string;
+  readonly name: string;
+  readonly report: string;
+  readonly catalog: CatalogMatch | null;
+}
+
+export interface PhaseCandidate {
+  readonly phase: PhaseId;
+  readonly vitals: Readonly<Record<VitalKey, VitalRange>>;
+  readonly rhythm: string;
+  readonly avpu: string;
+  readonly pain: number | null;
+  readonly symptoms: readonly string[];
+  readonly labs: readonly LabValueCandidate[];
+  readonly imaging: readonly ImagingCandidate[];
+  readonly criticalActions: readonly ActionCandidate[];
+  readonly optionalActions: readonly ActionCandidate[];
+}
+
+export interface CauseMonitorSummary {
+  readonly causeId: string;
+  readonly kind: 'VITAL' | 'LAB';
+  readonly key: string;
+  readonly direction: 'BELOW' | 'ABOVE';
+  readonly threshold: number;
+  readonly unit: string;
+}
+
+export interface CaseCandidate {
+  readonly pageId: string;
+  readonly caseNumber: number | null;
+  readonly name: string;
+  readonly wards: readonly string[];
+  readonly patient: {
+    readonly ageMin: number | null;
+    readonly ageMax: number | null;
+    readonly sexConstraint: 'M' | 'F' | null;
+    readonly complaint: string;
+    readonly pastHistory: string;
+    readonly allergies: string;
+    readonly codeStatus: string;
+    readonly difficulty: string;
+  };
+  readonly diagnosis: {
+    readonly nameZh: string;
+    readonly nameEn: string;
+    readonly searchTerms: readonly string[];
+  };
+  readonly criticalDeadlineHours: number | null;
+  readonly codeBlue: {
+    readonly reversibleCauseIds: readonly string[];
+    readonly worseToArrestMin: number | null;
+    readonly monitors: readonly CauseMonitorSummary[];
+  };
+  readonly deathCause: string;
+  readonly phases: Readonly<Record<PhaseId, PhaseCandidate>>;
+  readonly status: {
+    readonly review: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
+    readonly technical: string;
+    readonly activation: 'INACTIVE' | 'ACTIVE';
+  };
+  readonly note: string;
+}
+
+export interface RoundCandidate {
+  readonly pageId: string;
+  readonly questionNumber: number | null;
+  readonly category: 'HISTORY' | 'PATHOLOGY' | 'PHARMACOLOGY' | null;
+  readonly question: string;
+  readonly options: Readonly<Record<'A' | 'B' | 'C' | 'D', string>>;
+  readonly correct: 'A' | 'B' | 'C' | 'D';
+  readonly explanation: string;
+  readonly status: {
+    readonly technical: string;
+    readonly activation: 'INACTIVE' | 'ACTIVE';
+  };
+}
+
+export interface LabCatalogCandidate {
+  readonly pageId: string;
+  readonly name: string;
+  readonly category: string;
+  readonly unit: string;
+  readonly refLow: number | null;
+  readonly refHigh: number | null;
+  readonly panelOf: readonly string[];
+  readonly review: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
+  readonly activation: 'INACTIVE' | 'ACTIVE';
+}
+
+export interface RadioCatalogCandidate {
+  readonly pageId: string;
+  readonly name: string;
+  readonly category: string;
+  readonly bodyPart: string;
+  readonly contrast: string;
+  readonly review: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
+  readonly activation: 'INACTIVE' | 'ACTIVE';
+}
+
+export interface DrugCatalogCandidate {
+  readonly pageId: string;
+  readonly name: string;
+  readonly aliases: readonly string[];
+  readonly classes: readonly string[];
+  readonly allergyClasses: readonly string[];
+  readonly routes: readonly string[];
+  readonly doseUnit: string;
+  readonly doseMin: number | null;
+  readonly doseMax: number | null;
+  readonly warnings: string;
+  readonly review: 'PENDING_CLINICAL_REVIEW' | 'REVIEWED';
+  readonly activation: 'INACTIVE' | 'ACTIVE';
 }
 
 export interface NotionSyncPlan {
   readonly issues: readonly NotionIssue[];
-  readonly convertedCases: readonly ConvertedCaseOutput[];
-  readonly roundCandidates: readonly RoundTopicCandidate[];
+  readonly cases: readonly CaseCandidate[];
+  readonly rounds: readonly RoundCandidate[];
+  readonly labs: readonly LabCatalogCandidate[];
+  readonly radios: readonly RadioCatalogCandidate[];
+  readonly drugs: readonly DrugCatalogCandidate[];
   readonly summary: readonly string[];
 }
 
-export interface GameReferenceData {
-  readonly orderCatalog: Tables['order-catalog'];
-  readonly results: Tables['results'];
-  readonly formulary: Tables['formulary'];
-  readonly rhythms: Tables['rhythms'];
-  readonly aclsTransitions: Tables['acls-transitions'];
-  readonly caseTemplates: Tables['case-templates'];
-  readonly roundsTopics: Tables['rounds-topics'];
-}
+const DB_CASES = '病例 Case Scenarios';
+const DB_ROUNDS = '巡房題 Round Questions';
+const DB_LAB = 'Lab｜化驗檢查目錄';
+const DB_RADIO = 'Radio｜影像及其他檢查目錄';
+const DB_DRUG = 'Drug｜藥物及輸液目錄';
 
-const VALID_VITAL_BAND_IDS = new Set(VITAL_BANDS.map((b) => b.id));
-const VALID_CONSCIOUSNESS = new Set(CONSCIOUSNESS_OPTIONS.map((c) => c.id));
-const VALID_FALLBACK_RHYTHMS = new Set(RHYTHM_OPTIONS.map((r) => r.id));
+const PHASES: readonly {
+  readonly id: PhaseId;
+  readonly prefix: string;
+  readonly criticalField: string;
+}[] = [
+  { id: 'INITIAL', prefix: '初始', criticalField: '初始｜關鍵處理（→治療中）' },
+  { id: 'STABILISING', prefix: '治療中', criticalField: '治療中｜關鍵處理（→穩定）' },
+  { id: 'STABLE', prefix: '穩定', criticalField: '穩定｜關鍵處理（維持穩定）' },
+  { id: 'WORSE', prefix: '惡化', criticalField: '惡化｜關鍵處理（→穩定）' },
+];
 
-const LAB_ANALYTE_UNIT_SYNONYMS: Readonly<Record<string, string>> = {
+const VITALS: readonly {
+  readonly key: VitalKey;
+  readonly label: string;
+  readonly lo: number;
+  readonly hi: number;
+}[] = [
+  { key: 'sbp', label: 'SBP', lo: 0, hi: 300 },
+  { key: 'dbp', label: 'DBP', lo: 0, hi: 200 },
+  { key: 'hr', label: 'HR', lo: 0, hi: 300 },
+  { key: 'rr', label: 'RR', lo: 0, hi: 80 },
+  { key: 'spo2', label: 'SpO2', lo: 0, hi: 100 },
+  { key: 'temp', label: '體溫', lo: 25, hi: 45 },
+];
+
+/** 病例「可逆病因 5H5T」選項 → 遊戲 acls-transitions 嘅 CAUSE id */
+export const CAUSE_OPTION_TO_ID: Readonly<Record<string, string>> = {
+  'H｜缺氧 Hypoxia': 'cause.hypoxia',
+  'H｜血容不足 Hypovolaemia': 'cause.hypovolaemia',
+  'H｜酸中毒 Hydrogen ion': 'cause.acidosis',
+  'H｜高鉀 Hyperkalaemia': 'cause.hyperkalaemia',
+  'H｜低鉀 Hypokalaemia': 'cause.hypokalaemia',
+  'H｜低體溫 Hypothermia': 'cause.hypothermia',
+  'T｜張力性氣胸 Tension pneumothorax': 'cause.tension-pneumothorax',
+  'T｜心包填塞 Tamponade': 'cause.tamponade',
+  'T｜中毒 Toxins': 'cause.toxins',
+  'T｜冠狀動脈血栓 Thrombosis coronary': 'cause.thrombosis-coronary',
+  'T｜肺栓塞 Thrombosis pulmonary': 'cause.thrombosis-pulmonary',
+};
+
+const LAB_UNIT_SYNONYMS: Readonly<Record<string, string>> = {
   '10^9/l': '×10⁹/l',
   'x10^9/l': '×10⁹/l',
   '×10^9/l': '×10⁹/l',
@@ -118,18 +268,12 @@ const LAB_ANALYTE_UNIT_SYNONYMS: Readonly<Record<string, string>> = {
   'umol/l': 'µmol/l',
   'µmol/l': 'µmol/l',
   'μmol/l': 'µmol/l',
-  'u/l': 'u/l',
-  'mg/l': 'mg/l',
-  'mmol/l': 'mmol/l',
-  'g/l': 'g/l',
-  'g/dl': 'g/dl',
-  'ng/l': 'ng/l',
   kpa: 'kpa',
 };
 
 export function normalizeLabUnit(raw: string): string {
   const key = raw.trim().toLowerCase();
-  return LAB_ANALYTE_UNIT_SYNONYMS[key] ?? key;
+  return LAB_UNIT_SYNONYMS[key] ?? key;
 }
 
 export function normalizePageId(raw: string): string {
@@ -141,29 +285,29 @@ export function normalizePageId(raw: string): string {
 }
 
 export function extractRelationIds(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value
+  const clean = (items: readonly unknown[]): string[] =>
+    items
       .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
       .map(normalizePageId);
-  }
+  if (Array.isArray(value)) return clean(value);
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === '') return [];
     if (trimmed.startsWith('[')) {
       try {
         const parsed: unknown = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) {
-          return parsed
-            .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-            .map(normalizePageId);
-        }
+        if (Array.isArray(parsed)) return clean(parsed);
       } catch {
-        // Fall through to single string parsing
+        // 當作單一 id 處理
       }
     }
     return [normalizePageId(trimmed)];
   }
   return [];
+}
+
+function rowId(row: NotionRow): string {
+  return normalizePageId(row.id ?? row.url ?? '');
 }
 
 function str(row: NotionRow, key: string): string {
@@ -178,14 +322,6 @@ function num(row: NotionRow, key: string): number | null {
     const parsed = Number(value.trim());
     return Number.isFinite(parsed) ? parsed : null;
   }
-  return null;
-}
-
-function bool(row: NotionRow, key: string): boolean | null {
-  const value = row[key];
-  if (typeof value === 'boolean') return value;
-  if (value === '__YES__' || value === 'true') return true;
-  if (value === '__NO__' || value === 'false') return false;
   return null;
 }
 
@@ -208,7 +344,7 @@ function multiSelect(row: NotionRow, key: string): string[] {
             .map((item) => item.trim());
         }
       } catch {
-        // Fall through to delimiter split
+        // 退回分隔符拆分
       }
     }
     return trimmed
@@ -219,1440 +355,713 @@ function multiSelect(row: NotionRow, key: string): string[] {
   return [];
 }
 
-function parseList(raw: string): string[] {
+function splitAliases(raw: string): string[] {
   return raw
-    .split(/[|,、\n]/u)
+    .split(/[|,、;；\n/]/u)
     .map((item) => item.trim())
     .filter((item) => item !== '');
 }
 
-function mapReviewStatus(raw: string): 'PENDING_CLINICAL_REVIEW' | 'REVIEWED' {
-  const norm = raw.trim();
-  if (norm === '已臨床審核' || norm === 'REVIEWED') return 'REVIEWED';
-  return 'PENDING_CLINICAL_REVIEW';
+function mapReview(raw: string): 'PENDING_CLINICAL_REVIEW' | 'REVIEWED' {
+  return raw.trim() === '臨床已審核' ? 'REVIEWED' : 'PENDING_CLINICAL_REVIEW';
 }
 
-function isRowMarkedActive(row: NotionRow): boolean {
-  const val = str(row, '遊戲啟用狀態');
-  return val.startsWith('ACTIVE');
-}
-
-function isCompositeUnsplitOrder(name: string, note: string, reminder: string): boolean {
-  const combined = `${name} ${note} ${reminder}`.toLowerCase();
-  return (
-    reminder !== '' ||
-    combined.includes('with kcl') ||
-    combined.includes('+ kcl') ||
-    combined.includes('未拆分')
-  );
+function mapActivation(raw: string): 'INACTIVE' | 'ACTIVE' {
+  return raw.trim().startsWith('ACTIVE') ? 'ACTIVE' : 'INACTIVE';
 }
 
 function mapRoundCategory(raw: string): 'HISTORY' | 'PATHOLOGY' | 'PHARMACOLOGY' | null {
-  const norm = raw.trim().toUpperCase();
-  if (norm === 'HISTORY' || norm === '病史') return 'HISTORY';
-  if (norm === 'PATHOLOGY' || norm === '病理') return 'PATHOLOGY';
-  if (norm === 'PHARMACOLOGY' || norm === '藥理') return 'PHARMACOLOGY';
+  const norm = raw.trim().toLowerCase();
+  if (norm.includes('history') || norm.includes('病史')) return 'HISTORY';
+  if (norm.includes('pathology') || norm.includes('病理')) return 'PATHOLOGY';
+  if (norm.includes('pharmacology') || norm.includes('藥理')) return 'PHARMACOLOGY';
   return null;
 }
 
-function mapSexConstraint(raw: string): 'M' | 'F' | undefined | 'INVALID' {
-  const norm = raw.trim().toUpperCase();
-  if (norm === '' || norm === '不限制' || norm === 'RANDOM' || norm === 'NONE') return undefined;
-  if (norm === 'M' || norm === '男' || norm === 'MALE') return 'M';
-  if (norm === 'F' || norm === '女' || norm === 'FEMALE') return 'F';
-  return 'INVALID';
+class IssueSink {
+  readonly issues: NotionIssue[] = [];
+
+  add(
+    severity: NotionIssueSeverity,
+    sourceDb: string,
+    row: NotionRow,
+    label: string,
+    field: string,
+    reason: string,
+  ): void {
+    this.issues.push({
+      severity,
+      sourceDb,
+      pageId: rowId(row),
+      pageUrl: row.url,
+      label: label === '' ? undefined : label,
+      field,
+      reason,
+    });
+  }
 }
 
-function mapRoute(raw: string): string {
-  const norm = raw.trim().toUpperCase();
-  if (norm === 'IV' || norm === 'IV DRIP' || norm === '靜脈滴注') return 'IV';
-  if (norm === 'PO' || norm === '口服') return 'PO';
-  if (norm === 'IM' || norm === '肌肉注射') return 'IM';
-  if (norm === 'SC' || norm === '皮下注射') return 'SC';
-  return raw.trim();
+/** 一行一項；去掉項目符號同編號。 */
+export function parseLines(raw: string): string[] {
+  return raw
+    .split(/\r?\n/u)
+    .map((line) => line.replace(/^\s*(?:[-•*·]|\d+[.)、])\s*/u, '').trim())
+    .filter((line) => line !== '');
 }
 
-function validateCatalogs(
+/** 症狀可以逐行，或用「、」分隔。 */
+export function parseSymptoms(raw: string): string[] {
+  return parseLines(raw)
+    .flatMap((line) => line.split(/[、，,]/u))
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
+}
+
+function normalizeName(raw: string): string {
+  return raw.toLowerCase().replace(/[\s（）()[\]]+/gu, '');
+}
+
+interface CatalogEntry {
+  readonly kind: CatalogKind;
+  readonly name: string;
+  readonly pageId: string;
+  readonly keys: readonly string[];
+  readonly unit: string;
+}
+
+function buildCatalogIndex(snapshot: NotionSnapshotBundle): CatalogEntry[] {
+  const entries: CatalogEntry[] = [];
+  for (const row of snapshot.drugCatalog) {
+    const name = str(row, '藥物／輸液名稱');
+    if (name === '') continue;
+    entries.push({
+      kind: 'DRUG',
+      name,
+      pageId: rowId(row),
+      keys: [name, ...splitAliases(str(row, '別名'))]
+        .map(normalizeName)
+        .filter((k) => k.length >= 2),
+      unit: '',
+    });
+  }
+  for (const row of snapshot.labCatalog) {
+    const name = str(row, '檢查名稱');
+    if (name === '') continue;
+    const bracket = /[（(]([^）)]+)[）)]/u.exec(name)?.[1];
+    entries.push({
+      kind: 'LAB',
+      name,
+      pageId: rowId(row),
+      keys: [name, ...(bracket ? [bracket] : []), name.replace(/[（(][^）)]*[）)]/gu, '')]
+        .map(normalizeName)
+        .filter((k) => k.length >= 1),
+      unit: str(row, '單位'),
+    });
+  }
+  for (const row of snapshot.radioCatalog) {
+    const name = str(row, '檢查名稱');
+    if (name === '') continue;
+    entries.push({
+      kind: 'RADIO',
+      name,
+      pageId: rowId(row),
+      keys: [name].map(normalizeName).filter((k) => k.length >= 2),
+      unit: '',
+    });
+  }
+  return entries;
+}
+
+function toMatch(entry: CatalogEntry): CatalogMatch {
+  return { kind: entry.kind, name: entry.name, pageId: entry.pageId };
+}
+
+/** 動作句子入面出現嘅目錄名稱（取最長嘅匹配，同一類型最多一個）。 */
+function matchActionToCatalog(text: string, index: readonly CatalogEntry[]): CatalogMatch[] {
+  const normalized = normalizeName(text);
+  const best = new Map<CatalogKind, { entry: CatalogEntry; length: number }>();
+  for (const entry of index) {
+    for (const key of entry.keys) {
+      if (!normalized.includes(key)) continue;
+      const current = best.get(entry.kind);
+      if (!current || key.length > current.length)
+        best.set(entry.kind, { entry, length: key.length });
+    }
+  }
+  return [...best.values()].map((hit) => toMatch(hit.entry));
+}
+
+function findCatalogByName(
+  name: string,
+  kind: CatalogKind,
+  index: readonly CatalogEntry[],
+): CatalogEntry | null {
+  const key = normalizeName(name);
+  if (key === '') return null;
+  const pool = index.filter((e) => e.kind === kind);
+  const exact = pool.find((e) => e.keys.includes(key));
+  if (exact) return exact;
+  let best: { entry: CatalogEntry; length: number } | null = null;
+  for (const entry of pool) {
+    for (const candidate of entry.keys) {
+      if (candidate.length < 3 || !key.includes(candidate)) continue;
+      if (!best || candidate.length > best.length) best = { entry, length: candidate.length };
+    }
+  }
+  return best?.entry ?? null;
+}
+
+const LAB_LINE = /^(.*?)(?:\s*[:：=]\s*|\s+)(-?\d+(?:\.\d+)?)\s*(.*)$/u;
+
+function parseLabLine(
+  text: string,
+  index: readonly CatalogEntry[],
+  report: (severity: NotionIssueSeverity, reason: string) => void,
+): LabValueCandidate {
+  const parsed = LAB_LINE.exec(text);
+  if (!parsed?.[1] || parsed[1].trim() === '') {
+    report(
+      'warning',
+      `化驗行「${text}」格式應為「項目 數值 單位」（例：K+ 6.8 mmol/L）；已當作文字描述保留`,
+    );
+    return { text, name: text, value: null, unit: '', panel: '', catalog: null };
+  }
+  const name = parsed[1].trim();
+  const value = Number(parsed[2]);
+  const tail = (parsed[3] ?? '').trim();
+  const panelMatch = /[（(]([^）)]*)[）)]\s*$/u.exec(tail);
+  const panel = panelMatch?.[1]?.trim() ?? '';
+  const unit = (panelMatch ? tail.slice(0, panelMatch.index) : tail).trim();
+  const entry = findCatalogByName(name, 'LAB', index);
+  if (!entry) {
+    report('warning', `化驗項目「${name}」對應不到 Lab 目錄的檢查名稱（括號內縮寫亦可）`);
+    return { text, name, value, unit, panel, catalog: null };
+  }
+  if (unit !== '' && entry.unit !== '' && normalizeLabUnit(unit) !== normalizeLabUnit(entry.unit)) {
+    report('error', `化驗「${name}」單位「${unit}」與 Lab 目錄單位「${entry.unit}」不符`);
+  }
+  return {
+    text,
+    name,
+    value,
+    unit: unit !== '' ? unit : entry.unit,
+    panel,
+    catalog: toMatch(entry),
+  };
+}
+
+function parseImagingLine(
+  text: string,
+  index: readonly CatalogEntry[],
+  report: (severity: NotionIssueSeverity, reason: string) => void,
+): ImagingCandidate {
+  const split = /^(.*?)[:：]\s*(.*)$/u.exec(text);
+  const name = (split?.[1] ?? text).trim();
+  const reportText = (split?.[2] ?? '').trim();
+  const entry = findCatalogByName(name, 'RADIO', index);
+  if (!entry) report('warning', `影像／檢查「${name}」對應不到 Radio 目錄的檢查名稱`);
+  if (reportText === '')
+    report('warning', `影像／檢查「${name}」未填報告內容（格式：檢查名稱：報告）`);
+  return { text, name, report: reportText, catalog: entry ? toMatch(entry) : null };
+}
+
+function readPhase(
+  row: NotionRow,
+  phase: (typeof PHASES)[number],
+  index: readonly CatalogEntry[],
+  report: (severity: NotionIssueSeverity, field: string, reason: string) => void,
+): PhaseCandidate {
+  const vitals = {} as Record<VitalKey, VitalRange>;
+  for (const vital of VITALS) {
+    const minField = `${phase.prefix}｜${vital.label} 下限`;
+    const maxField = `${phase.prefix}｜${vital.label} 上限`;
+    const min = num(row, minField);
+    const max = num(row, maxField);
+    if (min !== null && (min < vital.lo || min > vital.hi)) {
+      report(
+        'error',
+        minField,
+        `數值 ${String(min)} 超出合理範圍 ${String(vital.lo)}–${String(vital.hi)}`,
+      );
+    }
+    if (max !== null && (max < vital.lo || max > vital.hi)) {
+      report(
+        'error',
+        maxField,
+        `數值 ${String(max)} 超出合理範圍 ${String(vital.lo)}–${String(vital.hi)}`,
+      );
+    }
+    if (min !== null && max !== null && min > max) {
+      report('error', minField, `下限 ${String(min)} 大於上限 ${String(max)}`);
+    }
+    vitals[vital.key] = { min, max };
+  }
+  const pain = num(row, `${phase.prefix}｜疼痛 0–10`);
+  if (pain !== null && (pain < 0 || pain > 10)) {
+    report('error', `${phase.prefix}｜疼痛 0–10`, `疼痛分數 ${String(pain)} 必須係 0–10`);
+  }
+  const labs = parseLines(str(row, `${phase.prefix}｜化驗`)).map((line) =>
+    parseLabLine(line, index, (severity, reason) => {
+      report(severity, `${phase.prefix}｜化驗`, reason);
+    }),
+  );
+  const imaging = parseLines(str(row, `${phase.prefix}｜影像及檢查`)).map((line) =>
+    parseImagingLine(line, index, (severity, reason) => {
+      report(severity, `${phase.prefix}｜影像及檢查`, reason);
+    }),
+  );
+  const actions = (field: string): ActionCandidate[] =>
+    parseLines(str(row, field)).map((text) => {
+      const catalog = matchActionToCatalog(text, index);
+      if (catalog.length === 0) {
+        report(
+          'warning',
+          field,
+          `處理「${text}」對應不到藥物／化驗／影像目錄（如係護理動作，例如吸氧，遊戲動作 id 要之後建立）`,
+        );
+      }
+      return { text, catalog };
+    });
+  return {
+    phase: phase.id,
+    vitals,
+    rhythm: str(row, `${phase.prefix}｜心律`),
+    avpu: str(row, `${phase.prefix}｜意識 AVPU`),
+    pain,
+    symptoms: parseSymptoms(str(row, `${phase.prefix}｜症狀及徵象`)),
+    labs,
+    imaging,
+    criticalActions: actions(phase.criticalField),
+    optionalActions: actions(`${phase.prefix}｜選擇性處理`),
+  };
+}
+
+function phaseHasContent(phase: PhaseCandidate): boolean {
+  return (
+    phase.symptoms.length > 0 ||
+    phase.labs.length > 0 ||
+    phase.imaging.length > 0 ||
+    phase.criticalActions.length > 0 ||
+    phase.optionalActions.length > 0 ||
+    phase.rhythm !== '' ||
+    phase.avpu !== '' ||
+    Object.values(phase.vitals).some((range) => range.min !== null || range.max !== null)
+  );
+}
+
+function causeMonitorsOf(refs: GameReferenceData): Map<string, CauseMonitorSummary> {
+  const out = new Map<string, CauseMonitorSummary>();
+  for (const row of refs.aclsTransitions) {
+    if (row.kind !== 'CAUSE') continue;
+    out.set(row.id, {
+      causeId: row.id,
+      kind: row.monitor.kind,
+      key: row.monitor.key,
+      direction: row.monitor.direction,
+      threshold: row.monitor.threshold,
+      unit: row.monitor.unit,
+    });
+  }
+  return out;
+}
+
+function planCases(
   snapshot: NotionSnapshotBundle,
   refs: GameReferenceData,
-  issues: NotionIssue[],
-): void {
-  const catalogById = new Map(refs.orderCatalog.map((row) => [row.id, row]));
-  const formularyById = new Map(refs.formulary.map((row) => [row.id, row]));
+  index: readonly CatalogEntry[],
+  sink: IssueSink,
+): CaseCandidate[] {
+  const rhythms = new Set(refs.rhythms.map((r) => r.id));
+  const monitors = causeMonitorsOf(refs);
+  const seenNumbers = new Map<number, string>();
+  const out: CaseCandidate[] = [];
 
-  // Lab catalog checks (including strict U&E vs RFT separation)
-  let ueRow: NotionRow | undefined;
-  let rftRow: NotionRow | undefined;
+  for (const row of snapshot.cases) {
+    const name = str(row, '病例名稱');
+    const label = name;
+    const err = (field: string, reason: string): void => {
+      sink.add('error', DB_CASES, row, label, field, reason);
+    };
+    const warn = (field: string, reason: string): void => {
+      sink.add('warning', DB_CASES, row, label, field, reason);
+    };
+
+    if (name === '') err('病例名稱', '病例名稱空白');
+    const caseNumber = num(row, '病例編號');
+    if (caseNumber === null) {
+      warn('病例編號', '病例編號空白（編號由 Notion 自動產生；只用於人手核對）');
+    } else {
+      const earlier = seenNumbers.get(caseNumber);
+      if (earlier) err('病例編號', `病例編號 ${String(caseNumber)} 與頁面 ${earlier} 重複`);
+      else seenNumbers.set(caseNumber, rowId(row));
+    }
+
+    const wards = multiSelect(row, '病房代碼');
+    if (wards.length === 0) err('病房代碼', '至少要選一個病房代碼');
+    for (const ward of wards) {
+      if (!isWardCode(ward)) err('病房代碼', `「${ward}」不是 wards.ts 內的病房代碼`);
+    }
+
+    const complaint = str(row, '主訴');
+    if (complaint === '') err('主訴', '主訴空白');
+    const nameZh = str(row, '診斷名稱（中）');
+    if (nameZh === '') err('診斷名稱（中）', '診斷名稱（中）空白');
+    const codeStatus = str(row, 'Code status');
+    if (codeStatus !== 'FULL' && codeStatus !== 'DNR') {
+      err('Code status', `Code status「${codeStatus || '空白'}」必須係 FULL 或 DNR`);
+    }
+
+    const ageMin = num(row, '最低年齡');
+    const ageMax = num(row, '最高年齡');
+    for (const [field, value] of [
+      ['最低年齡', ageMin],
+      ['最高年齡', ageMax],
+    ] as const) {
+      if (value !== null && (!Number.isInteger(value) || value < 0 || value > 120)) {
+        err(field, `${field}必須係 0–120 的整數`);
+      }
+    }
+    if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
+      err('最低年齡', `最低年齡 ${String(ageMin)} 大於最高年齡 ${String(ageMax)}`);
+    }
+    if (Math.max(18, ageMin ?? 18) > Math.min(90, ageMax ?? 90)) {
+      err('最低年齡', '年齡限制與成人隨機範圍 [18, 90] 沒有交集');
+    }
+    const sexRaw = str(row, '性別條件');
+    if (sexRaw !== '' && sexRaw !== '不限制' && sexRaw !== 'M' && sexRaw !== 'F') {
+      err('性別條件', `性別條件「${sexRaw}」必須係 不限制／M／F`);
+    }
+
+    const deadline = num(row, '關鍵處理時限（小時）');
+    if (deadline !== null && deadline <= 0) err('關鍵處理時限（小時）', '時限必須大於 0');
+
+    const phases = {} as Record<PhaseId, PhaseCandidate>;
+    for (const phase of PHASES) {
+      phases[phase.id] = readPhase(row, phase, index, (severity, field, reason) => {
+        sink.add(severity, DB_CASES, row, label, field, reason);
+      });
+    }
+
+    for (const phase of PHASES) {
+      const candidate = phases[phase.id];
+      if (candidate.rhythm !== '' && !rhythms.has(candidate.rhythm)) {
+        err(`${phase.prefix}｜心律`, `心律「${candidate.rhythm}」不在遊戲 rhythms 表`);
+      }
+      if (candidate.avpu !== '' && !['A', 'V', 'P', 'U'].includes(candidate.avpu)) {
+        err(`${phase.prefix}｜意識 AVPU`, `意識「${candidate.avpu}」必須係 A／V／P／U`);
+      }
+      if (!phaseHasContent(candidate)) continue;
+      const missing = VITALS.filter(
+        (v) => candidate.vitals[v.key].min === null || candidate.vitals[v.key].max === null,
+      );
+      if (missing.length > 0) {
+        const detail = missing.map((v) => v.label).join('、');
+        const reason = `生命徵象範圍未填齊：${detail}（每項需要下限及上限）`;
+        if (phase.id === 'INITIAL') err(`${phase.prefix}｜生命徵象`, reason);
+        else warn(`${phase.prefix}｜生命徵象`, reason);
+      }
+    }
+    if (!phaseHasContent(phases.INITIAL)) err('初始｜症狀及徵象', '初始階段完全未填寫');
+    if (phases.INITIAL.symptoms.length === 0) err('初始｜症狀及徵象', '初始階段未填症狀及徵象');
+    if (phases.INITIAL.rhythm === '') err('初始｜心律', '初始階段未選心律');
+    if (phases.INITIAL.criticalActions.length > 0 && deadline === null) {
+      err('關鍵處理時限（小時）', '初始階段有關鍵處理，必須填關鍵處理時限（小時）');
+    }
+    if (phaseHasContent(phases.WORSE) && phases.WORSE.criticalActions.length === 0) {
+      warn('惡化｜關鍵處理（→穩定）', '有惡化階段內容但未填惡化關鍵處理；玩家將無法由惡化救返');
+    }
+
+    const causeOptions = multiSelect(row, '可逆病因 5H5T');
+    const causeIds: string[] = [];
+    for (const option of causeOptions) {
+      const id = CAUSE_OPTION_TO_ID[option];
+      if (!id) {
+        err('可逆病因 5H5T', `未知選項「${option}」`);
+        continue;
+      }
+      if (!monitors.has(id)) {
+        err('可逆病因 5H5T', `遊戲 acls-transitions 未有病因 ${id}（選項「${option}」）`);
+        continue;
+      }
+      causeIds.push(id);
+    }
+    const worseToArrestMin = num(row, '惡化至心停時間（分鐘）');
+    if (worseToArrestMin !== null && worseToArrestMin <= 0) {
+      err('惡化至心停時間（分鐘）', '時間必須大於 0');
+    }
+    if (worseToArrestMin !== null && causeIds.length === 0) {
+      err(
+        '惡化至心停時間（分鐘）',
+        '已填惡化至心停時間，但未標記任何可逆病因 5H5T，遊戲不知道要漂移邊個數值',
+      );
+    }
+    if (causeIds.length > 0 && worseToArrestMin === null) {
+      warn(
+        '惡化至心停時間（分鐘）',
+        '已標記 5H5T 但未填惡化至心停時間；遊戲不會做數值漂移，亦不會因此心停',
+      );
+    }
+    if (causeIds.length > 0 && !phaseHasContent(phases.WORSE)) {
+      warn('可逆病因 5H5T', '已標記 5H5T 但惡化階段完全未填寫');
+    }
+
+    const reviewRaw = str(row, '審核狀態');
+    const technical = str(row, '技術驗證狀態');
+    const activation = mapActivation(str(row, '遊戲啟用狀態'));
+    if (activation === 'ACTIVE') {
+      if (mapReview(reviewRaw) !== 'REVIEWED')
+        err('遊戲啟用狀態', '病例未經臨床審核，不可設為 ACTIVE');
+      if (technical !== '驗證通過') err('遊戲啟用狀態', '病例技術驗證未通過，不可設為 ACTIVE');
+    }
+
+    out.push({
+      pageId: rowId(row),
+      caseNumber,
+      name,
+      wards,
+      patient: {
+        ageMin,
+        ageMax,
+        sexConstraint: sexRaw === 'M' || sexRaw === 'F' ? sexRaw : null,
+        complaint,
+        pastHistory: str(row, '既往史'),
+        allergies: str(row, '過敏'),
+        codeStatus,
+        difficulty: str(row, '病例難度'),
+      },
+      diagnosis: {
+        nameZh,
+        nameEn: str(row, '診斷名稱（英）'),
+        searchTerms: splitAliases(str(row, '搜尋關鍵詞')),
+      },
+      criticalDeadlineHours: deadline,
+      codeBlue: {
+        reversibleCauseIds: causeIds,
+        worseToArrestMin,
+        monitors: causeIds.flatMap((id) => {
+          const monitor = monitors.get(id);
+          return monitor ? [monitor] : [];
+        }),
+      },
+      deathCause: str(row, '死亡原因'),
+      phases,
+      status: { review: mapReview(reviewRaw), technical, activation },
+      note: str(row, '待確認／備註'),
+    });
+  }
+  return out;
+}
+
+function planRounds(snapshot: NotionSnapshotBundle, sink: IssueSink): RoundCandidate[] {
+  const out: RoundCandidate[] = [];
+  const seen = new Map<number, string>();
+  const letters = ['A', 'B', 'C', 'D'] as const;
+  for (const row of snapshot.rounds) {
+    const question = str(row, '巡房問題');
+    const err = (field: string, reason: string): void => {
+      sink.add('error', DB_ROUNDS, row, question.slice(0, 30), field, reason);
+    };
+    if (question === '') err('巡房問題', '題目空白');
+    const options = {} as Record<(typeof letters)[number], string>;
+    for (const letter of letters) {
+      options[letter] = str(row, `選項 ${letter}`);
+      if (options[letter] === '')
+        err(`選項 ${letter}`, `選項 ${letter} 空白（四選一，必須有四個選項）`);
+    }
+    const filled = letters.map((l) => options[l]).filter((o) => o !== '');
+    if (new Set(filled.map((o) => o.toLowerCase())).size !== filled.length) {
+      err('選項 A–D', '有重複選項');
+    }
+    const correctRaw = str(row, '正確答案');
+    const correct = letters.find((l) => l === correctRaw);
+    if (!correct) err('正確答案', `正確答案「${correctRaw || '空白'}」必須係 A／B／C／D`);
+    const explanation = str(row, '答案重點');
+    if (explanation === '') err('答案重點', '答案重點空白（用來解釋點解係呢個答案）');
+    const category = mapRoundCategory(str(row, '題目分類'));
+    if (category === null) {
+      sink.add(
+        'warning',
+        DB_ROUNDS,
+        row,
+        question.slice(0, 30),
+        '題目分類',
+        '題目分類未歸入病史／病理／藥理，遊戲暫時不會使用',
+      );
+    }
+    const questionNumber = num(row, '問題編號');
+    if (questionNumber !== null) {
+      const earlier = seen.get(questionNumber);
+      if (earlier) err('問題編號', `問題編號 ${String(questionNumber)} 與頁面 ${earlier} 重複`);
+      else seen.set(questionNumber, rowId(row));
+    }
+    const technical = str(row, '技術驗證狀態');
+    const activation = mapActivation(str(row, '遊戲啟用狀態'));
+    if (activation === 'ACTIVE' && technical !== '驗證通過') {
+      err('遊戲啟用狀態', '題目技術驗證未通過，不可設為 ACTIVE');
+    }
+    if (!correct) continue;
+    out.push({
+      pageId: rowId(row),
+      questionNumber,
+      category,
+      question,
+      options,
+      correct,
+      explanation,
+      status: { technical, activation },
+    });
+  }
+  return out;
+}
+
+function planLabs(snapshot: NotionSnapshotBundle, sink: IssueSink): LabCatalogCandidate[] {
+  const nameById = new Map(snapshot.labCatalog.map((row) => [rowId(row), str(row, '檢查名稱')]));
+  const seen = new Map<string, string>();
+  const out: LabCatalogCandidate[] = [];
   for (const row of snapshot.labCatalog) {
-    const title = str(row, '檢查名稱') || row.id;
-    const orderId = str(row, 'Order ID（待核對）');
-    if (title.toLowerCase() === 'u&e' || orderId === 'lab.ue') ueRow = row;
-    if (title.toLowerCase() === 'rft' || orderId === 'lab.rft') rftRow = row;
-
-    if (isRowMarkedActive(row) && mapReviewStatus(str(row, '審核狀態')) !== 'REVIEWED') {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Lab｜化驗檢查目錄',
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title,
-        field: '遊戲啟用狀態',
-        reason: '審核狀態仍為待臨床審核，不可設為 ACTIVE',
-      });
+    const name = str(row, '檢查名稱');
+    const err = (field: string, reason: string): void => {
+      sink.add('error', DB_LAB, row, name, field, reason);
+    };
+    if (name === '') {
+      err('檢查名稱', '檢查名稱空白');
+      continue;
     }
+    const key = normalizeName(name);
+    const earlier = seen.get(key);
+    if (earlier) err('檢查名稱', `與頁面 ${earlier} 重複`);
+    else seen.set(key, rowId(row));
+    const refLow = num(row, '參考下限');
+    const refHigh = num(row, '參考上限');
+    if (refLow !== null && refHigh !== null && refLow > refHigh) {
+      err('參考下限', `參考下限 ${String(refLow)} 大於參考上限 ${String(refHigh)}`);
+    }
+    const unit = str(row, '單位');
+    if ((refLow !== null || refHigh !== null) && unit === '') err('單位', '有參考範圍但未填單位');
+    const panelOf: string[] = [];
+    for (const id of extractRelationIds(row['所屬組合'])) {
+      const panelName = nameById.get(id);
+      if (panelName === undefined) err('所屬組合', `連結的頁面 ${id} 不在 Lab 目錄內`);
+      else panelOf.push(panelName);
+    }
+    out.push({
+      pageId: rowId(row),
+      name,
+      category: str(row, '分類'),
+      unit,
+      refLow,
+      refHigh,
+      panelOf,
+      review: mapReview(str(row, '審核狀態')),
+      activation: mapActivation(str(row, '遊戲啟用狀態')),
+    });
   }
+  return out;
+}
 
-  if (ueRow) {
-    const ueOrderId = str(ueRow, 'Order ID（待核對）');
-    const ueChildren = extractRelationIds(ueRow['包含項目（同一庫）']);
-    if (ueOrderId === '') {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Lab｜化驗檢查目錄',
-        pageId: ueRow.id,
-        pageUrl: ueRow.url,
-        label: 'U&E',
-        field: 'Order ID（待核對）',
-        reason:
-          'U&E 的 Order ID（待核對）空白（遊戲內為 lab.ue / res.ue，且必須與 lab.rft / res.rft 分開）',
-      });
-    } else if (ueOrderId === 'lab.rft') {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Lab｜化驗檢查目錄',
-        pageId: ueRow.id,
-        pageUrl: ueRow.url,
-        label: 'U&E',
-        field: 'Order ID（待核對）',
-        reason: 'U&E 不可共用 lab.rft；必須使用獨立的 lab.ue / res.ue',
-      });
-    }
-    if (rftRow && ueOrderId !== '' && ueOrderId === str(rftRow, 'Order ID（待核對）')) {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Lab｜化驗檢查目錄',
-        pageId: ueRow.id,
-        pageUrl: ueRow.url,
-        label: 'U&E',
-        field: 'Order ID（待核對）',
-        reason: 'U&E 與 RFT 不可共用同一個 Order ID',
-      });
-    }
-    if (ueChildren.length === 0) {
-      issues.push({
-        severity: 'warning',
-        sourceDb: 'Lab｜化驗檢查目錄',
-        pageId: ueRow.id,
-        pageUrl: ueRow.url,
-        label: 'U&E',
-        field: '包含項目（同一庫）',
-        reason: 'U&E 尚未連結子項目（遊戲 res.ue 含 na、k、cl、hco3、urea，不含 creat）',
-      });
-    }
-  }
-
-  // Radio catalog checks against order-catalog.json
+function planRadios(snapshot: NotionSnapshotBundle, sink: IssueSink): RadioCatalogCandidate[] {
+  const seen = new Map<string, string>();
+  const out: RadioCatalogCandidate[] = [];
   for (const row of snapshot.radioCatalog) {
-    const title = str(row, '檢查名稱') || row.id;
-    const orderId = str(row, 'Order ID（待核對）');
-    const suggestedId = str(row, '遊戲標準 Order ID（建議／待核對）');
-    if (orderId !== '' && !catalogById.has(orderId)) {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Radio｜影像及其他檢查目錄',
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title,
-        field: 'Order ID（待核對）',
-        reason: `Order ID「${orderId}」不在 order-catalog.json${suggestedId ? `（建議核對：${suggestedId}）` : ''}`,
-      });
+    const name = str(row, '檢查名稱');
+    if (name === '') {
+      sink.add('error', DB_RADIO, row, '', '檢查名稱', '檢查名稱空白');
+      continue;
     }
-    if (orderId !== '' && catalogById.get(orderId)?.type === 'CT') {
-      const part = str(row, 'CT 部位 ctProtocol.bodyPart');
-      const contrast = str(row, '造影劑 ctProtocol.contrast');
-      const screen = bool(row, '需先問對比劑過敏及懷孕');
-      if (part === '' || contrast === '') {
-        issues.push({
-          severity: 'error',
-          sourceDb: 'Radio｜影像及其他檢查目錄',
-          pageId: row.id,
-          pageUrl: row.url,
-          label: title,
-          field: 'CT 部位 ctProtocol.bodyPart',
-          reason: 'CT 檢查必須填寫 CT 部位與造影劑（ctProtocol）',
-        });
-      }
-      if (contrast === 'CONTRAST' && screen !== true) {
-        issues.push({
-          severity: 'error',
-          sourceDb: 'Radio｜影像及其他檢查目錄',
-          pageId: row.id,
-          pageUrl: row.url,
-          label: title,
-          field: '需先問對比劑過敏及懷孕',
-          reason: '使用造影劑的 CT 必須勾選「需先問對比劑過敏及懷孕」',
-        });
-      }
-    }
-    if (isRowMarkedActive(row) && mapReviewStatus(str(row, '審核狀態')) !== 'REVIEWED') {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Radio｜影像及其他檢查目錄',
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title,
-        field: '遊戲啟用狀態',
-        reason: '審核狀態仍為待臨床審核，不可設為 ACTIVE',
-      });
-    }
+    const key = normalizeName(name);
+    const earlier = seen.get(key);
+    if (earlier) sink.add('error', DB_RADIO, row, name, '檢查名稱', `與頁面 ${earlier} 重複`);
+    else seen.set(key, rowId(row));
+    out.push({
+      pageId: rowId(row),
+      name,
+      category: str(row, '檢查分類'),
+      bodyPart: str(row, '部位'),
+      contrast: str(row, '造影劑'),
+      review: mapReview(str(row, '審核狀態')),
+      activation: mapActivation(str(row, '遊戲啟用狀態')),
+    });
   }
+  return out;
+}
 
-  // Drug catalog checks
+function planDrugs(snapshot: NotionSnapshotBundle, sink: IssueSink): DrugCatalogCandidate[] {
+  const noRoute: string[] = [];
+  const seen = new Map<string, string>();
+  const out: DrugCatalogCandidate[] = [];
   for (const row of snapshot.drugCatalog) {
-    const title = str(row, '藥物／項目名稱') || str(row, '名稱') || row.id;
-    const formularyId = str(row, '藥典 ID formularyId');
-    const catalogId = str(row, 'Order ID catalogId');
-    if (formularyId !== '' && !formularyById.has(formularyId)) {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Drug｜藥物及輸液目錄',
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title,
-        field: '藥典 ID formularyId',
-        reason: `formularyId「${formularyId}」不在 formulary.json`,
-      });
+    const name = str(row, '藥物／輸液名稱');
+    const err = (field: string, reason: string): void => {
+      sink.add('error', DB_DRUG, row, name, field, reason);
+    };
+    if (name === '') {
+      err('藥物／輸液名稱', '藥物／輸液名稱空白');
+      continue;
     }
-    if (catalogId !== '' && !catalogById.has(catalogId)) {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Drug｜藥物及輸液目錄',
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title,
-        field: 'Order ID catalogId',
-        reason: `catalogId「${catalogId}」不在 order-catalog.json`,
-      });
+    const aliases = splitAliases(str(row, '別名'));
+    for (const key of [name, ...aliases].map(normalizeName)) {
+      const earlier = seen.get(key);
+      if (earlier && earlier !== rowId(row))
+        err('藥物／輸液名稱', `名稱或別名「${key}」與頁面 ${earlier} 重複`);
+      else seen.set(key, rowId(row));
     }
-    if (isRowMarkedActive(row) && mapReviewStatus(str(row, '審核狀態')) !== 'REVIEWED') {
-      issues.push({
-        severity: 'error',
-        sourceDb: 'Drug｜藥物及輸液目錄',
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title,
-        field: '遊戲啟用狀態',
-        reason: '審核狀態仍為待臨床審核，不可設為 ACTIVE',
-      });
+    const doseMin = num(row, '單次劑量下限');
+    const doseMax = num(row, '單次劑量上限');
+    const doseUnit = str(row, '劑量單位');
+    if (doseMin !== null && doseMax !== null && doseMin > doseMax) {
+      err('單次劑量下限', `劑量下限 ${String(doseMin)} 大於上限 ${String(doseMax)}`);
     }
+    if ((doseMin !== null || doseMax !== null) && doseUnit === '')
+      err('劑量單位', '有劑量範圍但未選劑量單位');
+    if ((doseMin === null) !== (doseMax === null)) {
+      sink.add('warning', DB_DRUG, row, name, '單次劑量下限', '劑量範圍只填咗下限或上限其中一個');
+    }
+    if (multiSelect(row, '途徑').length === 0) noRoute.push(name);
+    out.push({
+      pageId: rowId(row),
+      name,
+      aliases,
+      classes: multiSelect(row, '藥物類別'),
+      allergyClasses: multiSelect(row, '過敏類別'),
+      routes: multiSelect(row, '途徑'),
+      doseUnit,
+      doseMin,
+      doseMax,
+      warnings: str(row, '警示／監察'),
+      review: mapReview(str(row, '審核狀態')),
+      activation: mapActivation(str(row, '遊戲啟用狀態')),
+    });
   }
+  if (noRoute.length > 0) {
+    sink.issues.push({
+      severity: 'warning',
+      sourceDb: DB_DRUG,
+      pageId: '(多筆)',
+      field: '途徑',
+      reason: `${String(noRoute.length)} 項藥物未選給藥途徑：${noRoute.slice(0, 5).join('、')}${noRoute.length > 5 ? '…' : ''}`,
+    });
+  }
+  return out;
 }
 
 export function planNotionSync(
   snapshot: NotionSnapshotBundle,
   refs: GameReferenceData,
 ): NotionSyncPlan {
-  const issues: NotionIssue[] = [];
-  const convertedCases: ConvertedCaseOutput[] = [];
-  const roundCandidates: RoundTopicCandidate[] = [];
-
-  issues.push(...(snapshot.loadIssues ?? []));
-  validateCatalogs(snapshot, refs, issues);
-
-  const labCatalogByPageId = new Map(snapshot.labCatalog.map((r) => [normalizePageId(r.id), r]));
-  const radioCatalogByPageId = new Map(
-    snapshot.radioCatalog.map((r) => [normalizePageId(r.id), r]),
-  );
-  const drugCatalogByPageId = new Map(snapshot.drugCatalog.map((r) => [normalizePageId(r.id), r]));
-  const resultById = new Map(refs.results.map((r) => [r.id, r]));
-  const orderById = new Map(refs.orderCatalog.map((r) => [r.id, r]));
-  const rhythmIds = new Set(refs.rhythms.map((r) => r.id));
-  for (const r of VALID_FALLBACK_RHYTHMS) rhythmIds.add(r);
-  const causeIds = new Set(
-    refs.aclsTransitions.flatMap((row) => (row.kind === 'CAUSE' ? [row.id] : [])),
-  );
-  const existingTopicById = new Map(refs.roundsTopics.map((t) => [t.id, t]));
-  const caseByPageId = new Map(snapshot.cases.map((c) => [normalizePageId(c.id), c]));
-
-  // Check duplicate caseIds
-  const seenCaseIds = new Map<string, string>();
-
-  // Index child rows by linked case page ID
-  const indexByCase = (rows: readonly NotionRow[], ...relationFields: string[]) => {
-    const map = new Map<string, NotionRow[]>();
-    for (const row of rows) {
-      const seenForRow = new Set<string>();
-      for (const field of relationFields) {
-        for (const cid of extractRelationIds(row[field])) {
-          if (seenForRow.has(cid)) continue;
-          seenForRow.add(cid);
-          const list = map.get(cid) ?? [];
-          list.push(row);
-          map.set(cid, list);
-        }
-      }
-    }
-    return map;
-  };
-
-  const statesByCase = indexByCase(snapshot.states, '病例');
-  const transitionsByCase = indexByCase(snapshot.transitions, '病例');
-  const labsByCase = indexByCase(snapshot.labDrafts, '病例');
-  const radsByCase = indexByCase(snapshot.radiologyDrafts, '病例');
-  const drugsByCase = indexByCase(snapshot.drugFluidDrafts, '相關病例', '病例');
-
-  for (const caseRow of snapshot.cases) {
-    const casePageId = normalizePageId(caseRow.id);
-    const caseLabel = str(caseRow, '病例名稱') || str(caseRow, '病例 ID / caseId') || caseRow.id;
-    const caseId = str(caseRow, '病例 ID / caseId');
-    const caseIssueStart = issues.length;
-
-    const pushCaseIssue = (
-      severity: NotionIssueSeverity,
-      sourceDb: string,
-      row: NotionRow,
-      field: string,
-      reason: string,
-      label?: string,
-    ): void => {
-      issues.push({
-        severity,
-        sourceDb,
-        pageId: row.id,
-        pageUrl: row.url,
-        label: label ?? caseLabel,
-        field,
-        reason,
-      });
-    };
-
-    if (caseId === '') {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '病例 ID / caseId', '病例 ID 空白');
-    } else {
-      const prev = seenCaseIds.get(caseId);
-      if (prev) {
-        pushCaseIssue(
-          'error',
-          '病例 Case Scenarios',
-          caseRow,
-          '病例 ID / caseId',
-          `caseId「${caseId}」重複（已出現於頁面 ${prev}）`,
-        );
-      } else {
-        seenCaseIds.set(caseId, caseRow.id);
-      }
-    }
-
-    const reviewStatus = mapReviewStatus(str(caseRow, '審核狀態'));
-    if (isRowMarkedActive(caseRow) && reviewStatus !== 'REVIEWED') {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '遊戲啟用狀態',
-        '審核狀態仍為待臨床審核，不可設為 ACTIVE',
-      );
-    }
-
-    // Wards: 病房代碼 is a multi-select tag column; older snapshots used
-    // 標準病房代碼 (tags) plus 病房代碼 (plain text), so both layouts are read.
-    const rawWardCell = caseRow['病房代碼'];
-    const wardCellIsTags =
-      Array.isArray(rawWardCell) ||
-      (typeof rawWardCell === 'string' && rawWardCell.trim().startsWith('['));
-    const stdWards = wardCellIsTags
-      ? multiSelect(caseRow, '病房代碼')
-      : multiSelect(caseRow, '標準病房代碼');
-    const legacyWards = parseList(
-      wardCellIsTags ? str(caseRow, '病房代碼（舊文字欄）') : str(caseRow, '病房代碼'),
-    );
-    if (stdWards.length > 0 && legacyWards.length > 0) {
-      const a = [...stdWards].sort().join('|');
-      const b = [...legacyWards].sort().join('|');
-      if (a !== b) {
-        pushCaseIssue(
-          'error',
-          '病例 Case Scenarios',
-          caseRow,
-          '病房代碼',
-          `病房代碼（${stdWards.join(', ')}）與舊文字欄（${legacyWards.join(', ')}）不一致`,
-        );
-      }
-    }
-    const wards = stdWards.length > 0 ? stdWards : legacyWards;
-    if (wards.length === 0) {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '病房代碼', '至少須選填一個病房代碼');
-    } else {
-      for (const w of wards) {
-        if (!isWardCode(w)) {
-          pushCaseIssue(
-            'error',
-            '病例 Case Scenarios',
-            caseRow,
-            '病房代碼',
-            `無效病房代碼「${w}」（必須來自 src/content/wards.ts）`,
-          );
-        }
-      }
-    }
-
-    // Sex constraint: prefer 標準性別條件, cross-check legacy 性別條件
-    const stdSexRaw = str(caseRow, '標準性別條件');
-    const legacySexRaw = str(caseRow, '性別條件');
-    const stdSex = mapSexConstraint(stdSexRaw);
-    const legacySex = mapSexConstraint(legacySexRaw);
-    if (stdSex === 'INVALID') {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '標準性別條件',
-        `無效性別條件「${stdSexRaw}」（只允許 不限制、M、F）`,
-      );
-    }
-    if (
-      stdSexRaw !== '' &&
-      legacySexRaw !== '' &&
-      stdSex !== 'INVALID' &&
-      legacySex !== 'INVALID'
-    ) {
-      if (stdSex !== legacySex) {
-        pushCaseIssue(
-          'error',
-          '病例 Case Scenarios',
-          caseRow,
-          '標準性別條件',
-          `標準性別條件（${stdSexRaw}）與舊欄性別條件（${legacySexRaw}）衝突`,
-        );
-      }
-    }
-    const sexConstraint =
-      stdSexRaw !== ''
-        ? stdSex === 'INVALID'
-          ? undefined
-          : stdSex
-        : legacySex === 'INVALID'
-          ? undefined
-          : legacySex;
-
-    // Age bounds
-    const ageMin = num(caseRow, '年齡下限');
-    const ageMax = num(caseRow, '年齡上限');
-    if (ageMin !== null && (!Number.isInteger(ageMin) || ageMin < 0 || ageMin > 120)) {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '年齡下限', '必須為 0–120 整數');
-    }
-    if (ageMax !== null && (!Number.isInteger(ageMax) || ageMax < 0 || ageMax > 120)) {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '年齡上限', '必須為 0–120 整數');
-    }
-    if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '年齡下限',
-        '年齡下限不可大於年齡上限',
-      );
-    }
-
-    const codeStatusRaw = str(caseRow, '救急意向 codeStatus');
-    if (codeStatusRaw !== 'FULL' && codeStatusRaw !== 'DNR') {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '救急意向 codeStatus',
-        `無效 codeStatus「${codeStatusRaw || '(空)'}」（只允許 FULL 或 DNR）`,
-      );
-    }
-
-    const complexityRaw = str(caseRow, '病例類型 complexity');
-    if (complexityRaw !== 'SIMPLE' && complexityRaw !== 'COMPLEX' && complexityRaw !== 'SCENARIO') {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '病例類型 complexity',
-        `無效 complexity「${complexityRaw || '(空)'}」（必須選擇 SIMPLE / COMPLEX / SCENARIO）`,
-      );
-    }
-
-    const difficultyRaw = str(caseRow, '難度');
-    if (
-      difficultyRaw !== '' &&
-      difficultyRaw !== 'BASIC' &&
-      difficultyRaw !== 'INTERMEDIATE' &&
-      difficultyRaw !== 'ADVANCED'
-    ) {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '難度',
-        `無效難度「${difficultyRaw}」（只允許 BASIC / INTERMEDIATE / ADVANCED）`,
-      );
-    }
-
-    const diagnosisId = str(caseRow, '診斷 ID');
-    const diagnosisNameZh = str(caseRow, '診斷名稱（中）');
-    const diagnosisNameEn = str(caseRow, '診斷名稱（英）');
-    const searchTerms = parseList(str(caseRow, '搜尋關鍵詞'));
-    if (diagnosisId === '') {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '診斷 ID', '診斷 ID 空白');
-    }
-    if (diagnosisNameZh === '' && diagnosisNameEn === '') {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '診斷名稱（中）',
-        '必須至少填寫診斷名稱（中）或（英）',
-      );
-    }
-    if (searchTerms.length === 0) {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '搜尋關鍵詞', '搜尋關鍵詞空白');
-    }
-
-    const complaint = str(caseRow, '主訴');
-    if (complaint === '') {
-      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '主訴', '主訴空白');
-    }
-
-    const reversibleCauseIds = multiSelect(caseRow, '可逆病因 reversibleCauseIds');
-    for (const c of reversibleCauseIds) {
-      if (!causeIds.has(c)) {
-        pushCaseIssue(
-          'error',
-          '病例 Case Scenarios',
-          caseRow,
-          '可逆病因 reversibleCauseIds',
-          `未知可逆病因代碼「${c}」`,
-        );
-      }
-    }
-
-    // States
-    const caseStateRows = statesByCase.get(casePageId) ?? [];
-    const statesByKey = new Map<string, CasePackState>();
-    const stateByPageId = new Map<string, string>();
-    let initialStateKey = '';
-
-    for (const stRow of caseStateRows) {
-      const stLabel = str(stRow, '狀態名稱') || stRow.id;
-      const stdKey = str(stRow, '標準狀態鍵 stateKey');
-      const legacyKey = str(stRow, '狀態鍵');
-      if (stdKey !== '' && legacyKey !== '' && stdKey !== legacyKey) {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準狀態鍵 stateKey',
-          `標準狀態鍵（${stdKey}）與舊欄狀態鍵（${legacyKey}）不一致`,
-          stLabel,
-        );
-      }
-      const key = stdKey || legacyKey;
-      if (key === '') {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準狀態鍵 stateKey',
-          '狀態鍵空白',
-          stLabel,
-        );
-        continue;
-      }
-      if (statesByKey.has(key)) {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準狀態鍵 stateKey',
-          `狀態鍵「${key}」重複`,
-          stLabel,
-        );
-        continue;
-      }
-      stateByPageId.set(normalizePageId(stRow.id), key);
-      if (bool(stRow, '是否初始狀態') === true || key === 'INITIAL') {
-        if (initialStateKey === '' || bool(stRow, '是否初始狀態') === true) {
-          initialStateKey = key;
-        }
-      }
-
-      const pickBand = (
-        stdField: string,
-        legacyField: string,
-        label: string,
-        altLegacyField?: string,
-      ): string => {
-        const s = str(stRow, stdField);
-        const l = str(stRow, legacyField) || (altLegacyField ? str(stRow, altLegacyField) : '');
-        if (s !== '' && l !== '' && s !== l) {
-          pushCaseIssue(
-            'error',
-            '病情狀態 Case States',
-            stRow,
-            stdField,
-            `${label} 標準欄（${s}）與舊欄（${l}）不一致`,
-            stLabel,
-          );
-        }
-        const val = s || l;
-        if (val === '') {
-          pushCaseIssue('error', '病情狀態 Case States', stRow, stdField, `${label} 空白`, stLabel);
-        } else if (!VALID_VITAL_BAND_IDS.has(val)) {
-          pushCaseIssue(
-            'error',
-            '病情狀態 Case States',
-            stRow,
-            stdField,
-            `${label}「${val}」不是有效的生命徵象帶 ID`,
-            stLabel,
-          );
-        }
-        return val;
-      };
-
-      const hr = pickBand('標準心率帶 HR', '心率帶 HR', 'HR', '心率 HR');
-      const sbp = pickBand('標準收縮壓帶 SBP', '收縮壓帶 SBP', 'SBP', '收縮壓 SBP');
-      const dbp = pickBand('標準舒張壓帶 DBP', '舒張壓帶 DBP', 'DBP', '舒張壓 DBP');
-      const spo2 = pickBand('標準血氧帶 SpO2', '血氧帶 SpO2', 'SpO2', '血氧 SpO2');
-      const rr = pickBand('標準呼吸帶 RR', '呼吸帶 RR', 'RR', '呼吸 RR');
-      const temp = pickBand('標準體溫帶 Temp', '體溫帶 Temp', 'Temp', '體溫');
-
-      const stdRhythm = str(stRow, '標準心律 Rhythm');
-      const legacyRhythm = str(stRow, '心律 Rhythm') || str(stRow, '心律');
-      if (stdRhythm !== '' && legacyRhythm !== '' && stdRhythm !== legacyRhythm) {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準心律 Rhythm',
-          `標準心律（${stdRhythm}）與舊欄（${legacyRhythm}）不一致`,
-          stLabel,
-        );
-      }
-      const rhythm = stdRhythm || legacyRhythm;
-      if (rhythm !== '' && !rhythmIds.has(rhythm)) {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準心律 Rhythm',
-          `未知心律「${rhythm}」`,
-          stLabel,
-        );
-      }
-
-      const stdAvpu = str(stRow, '標準意識 AVPU');
-      const legacyAvpu = str(stRow, '意識 AVPU') || str(stRow, '意識');
-      if (stdAvpu !== '' && legacyAvpu !== '' && stdAvpu !== legacyAvpu) {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準意識 AVPU',
-          `標準意識（${stdAvpu}）與舊欄（${legacyAvpu}）不一致`,
-          stLabel,
-        );
-      }
-      const consciousness = stdAvpu || legacyAvpu;
-      if (consciousness !== '' && !VALID_CONSCIOUSNESS.has(consciousness)) {
-        pushCaseIssue(
-          'error',
-          '病情狀態 Case States',
-          stRow,
-          '標準意識 AVPU',
-          `無效意識狀態「${consciousness}」（只允許 A、V、P、U）`,
-          stLabel,
-        );
-      }
-
-      const pain = num(stRow, '疼痛 0–10');
-      statesByKey.set(key, {
-        key,
-        labelZh: stLabel,
-        symptoms: parseList(str(stRow, '症狀列表') || str(stRow, '症狀')),
-        vitals: {
-          hr: { bandId: hr },
-          sbp: { bandId: sbp },
-          dbp: { bandId: dbp },
-          spo2: { bandId: spo2 },
-          rr: { bandId: rr },
-          temp: { bandId: temp },
-        },
-        ...(rhythm !== '' ? { rhythm } : {}),
-        ...(consciousness !== '' ? { consciousness } : {}),
-        ...(pain !== null ? { pain0to10: pain } : {}),
-      });
-    }
-
-    if (statesByKey.size === 0) {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '病情狀態',
-        '病例尚未連結任何病情狀態',
-      );
-    }
-
-    // Transitions
-    const caseTransitionRows = transitionsByCase.get(casePageId) ?? [];
-    const transitions: CasePackTransition[] = [];
-    for (const trRow of caseTransitionRows) {
-      const trLabel = str(trRow, '變化名稱') || trRow.id;
-      const fromIds = extractRelationIds(trRow['關聯由狀態']);
-      const toIds = extractRelationIds(trRow['關聯至狀態']);
-      const fromRelKey = fromIds[0] ? stateByPageId.get(fromIds[0]) : undefined;
-      const toRelKey = toIds[0] ? stateByPageId.get(toIds[0]) : undefined;
-      const fromText = str(trRow, '由狀態');
-      const toText = str(trRow, '至狀態');
-
-      if (fromRelKey && fromText !== '' && fromRelKey !== fromText) {
-        pushCaseIssue(
-          'error',
-          '病程變化 Case Transitions',
-          trRow,
-          '關聯由狀態',
-          `關聯由狀態（${fromRelKey}）與舊欄由狀態（${fromText}）不一致`,
-          trLabel,
-        );
-      }
-      if (toRelKey && toText !== '' && toRelKey !== toText) {
-        pushCaseIssue(
-          'error',
-          '病程變化 Case Transitions',
-          trRow,
-          '關聯至狀態',
-          `關聯至狀態（${toRelKey}）與舊欄至狀態（${toText}）不一致`,
-          trLabel,
-        );
-      }
-
-      const from = fromRelKey ?? fromText;
-      const to = toRelKey ?? toText;
-      if (from === '' || !statesByKey.has(from)) {
-        pushCaseIssue(
-          'error',
-          '病程變化 Case Transitions',
-          trRow,
-          '關聯由狀態',
-          `無效由狀態「${from || '(空)'}」`,
-          trLabel,
-        );
-      }
-      if (to === '' || !statesByKey.has(to)) {
-        pushCaseIssue(
-          'error',
-          '病程變化 Case Transitions',
-          trRow,
-          '關聯至狀態',
-          `無效至狀態「${to || '(空)'}」`,
-          trLabel,
-        );
-      }
-
-      const requireAll = parseList(str(trRow, '需滿足治療鍵／旗標 requireAllKeys'));
-      const failMissing = parseList(str(trRow, '缺少則觸發 failIfMissingAny'));
-      const windowMinutes = num(trRow, '時間窗（分鐘）');
-      const windowHours = num(trRow, '時間窗（小時）');
-      const plainRuleZh = str(trRow, '變化條件');
-
-      if (
-        requireAll.length === 0 &&
-        failMissing.length === 0 &&
-        windowMinutes === null &&
-        windowHours === null
-      ) {
-        pushCaseIssue(
-          'error',
-          '病程變化 Case Transitions',
-          trRow,
-          '需滿足治療鍵／旗標 requireAllKeys',
-          '只有純文字變化條件，缺機器觸發鍵（requireAllKeys／failIfMissingAny）或時間窗，不可猜測轉移條件與時間',
-          trLabel,
-        );
-      }
-
-      transitions.push({
-        from,
-        to,
-        plainRuleZh,
-        requireTreatmentAll: requireAll,
-        failIfMissingAny: failMissing,
-        ...(windowHours !== null ? { windowHours } : {}),
-        ...(windowMinutes !== null ? { windowMinutes } : {}),
-      });
-    }
-
-    // Lab drafts
-    const caseLabRows = labsByCase.get(casePageId) ?? [];
-    const labs: CasePackLabRow[] = [];
-    const seenCaseLabKeys = new Set<string>();
-    for (const labRow of caseLabRows) {
-      const labPanel = str(labRow, '檢查／Panel');
-      const labItem = str(labRow, '結果項目');
-      const labLabel = labPanel || labItem ? `${labPanel}/${labItem}` : labRow.id;
-      const panelRelIds = extractRelationIds(labRow['對應化驗']);
-      const panelRow = panelRelIds[0] ? labCatalogByPageId.get(panelRelIds[0]) : undefined;
-      const rowOrderId = str(labRow, '檢查 ID（待核對）');
-      const catalogOrderId = panelRow ? str(panelRow, 'Order ID（待核對）') : '';
-
-      if (panelRow && rowOrderId !== '' && catalogOrderId !== '' && rowOrderId !== catalogOrderId) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '檢查 ID（待核對）',
-          `檢查 ID（${rowOrderId}）與目錄「對應化驗」的 Order ID（${catalogOrderId}）不一致`,
-          labLabel,
-        );
-      }
-
-      const testRef = rowOrderId || catalogOrderId;
-      if (testRef === '') {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '檢查 ID（待核對）',
-          '缺少有效的檢查 Order ID（對應化驗目錄亦未填入 Order ID）',
-          labLabel,
-        );
-        continue;
-      }
-
-      const meta = investigationByCatalogId(testRef);
-      if (!meta) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '檢查 ID（待核對）',
-          `未知檢查 ID「${testRef}」（不在 order-catalog.json 或缺少對應 results.json）`,
-          labLabel,
-        );
-        continue;
-      }
-
-      const analyteRelIds = extractRelationIds(labRow['對應分析子項']);
-      const analyteRow = analyteRelIds[0] ? labCatalogByPageId.get(analyteRelIds[0]) : undefined;
-      const relAnalyte = analyteRow ? str(analyteRow, '遊戲結果代碼 analyte') : '';
-      const colAnalyte = str(labRow, '分析項代碼 analyte');
-      if (relAnalyte !== '' && colAnalyte !== '' && relAnalyte !== colAnalyte) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '分析項代碼 analyte',
-          `分析項代碼（${colAnalyte}）與對應分析子項（${relAnalyte}）不一致`,
-          labLabel,
-        );
-      }
-      const rawResultLabel = str(labRow, '結果項目').toLowerCase();
-      const matchedFromAnyResult =
-        rawResultLabel !== ''
-          ? (refs.results
-              .flatMap((r) => r.items)
-              .find(
-                (x) =>
-                  x.id.toLowerCase() === rawResultLabel ||
-                  x.label.toLowerCase() === rawResultLabel ||
-                  (rawResultLabel === 'creatinine' && x.id === 'creat') ||
-                  (rawResultLabel === 'sodium' && x.id === 'na') ||
-                  (rawResultLabel === 'potassium' && x.id === 'k'),
-              )?.id ?? '')
-          : '';
-      const analyte = colAnalyte || relAnalyte || matchedFromAnyResult;
-      const value = num(labRow, '數值');
-      const textResult = str(labRow, '文字結果');
-      const stateKey = str(labRow, '病例狀態') || '*';
-      const unit = str(labRow, '單位');
-      const bandId = str(labRow, '數值等級 Band ID（選填）');
-      const required = bool(labRow, '是否必須 required') ?? true;
-
-      if (stateKey !== '*' && !statesByKey.has(stateKey)) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '病例狀態',
-          `病例沒有狀態「${stateKey}」`,
-          labLabel,
-        );
-      }
-
-      if (value === null && textResult === '') {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '數值',
-          '數值與文字結果皆空白，不可偽造正常數值',
-          labLabel,
-        );
-        continue;
-      }
-
-      if (meta.kind === 'REPORT') {
-        if (value !== null && textResult === '') {
-          pushCaseIssue(
-            'error',
-            '病例項目｜草稿（化驗結果）',
-            labRow,
-            '數值',
-            `${testRef}（${meta.resultId}）在遊戲 results.json 目前為 REPORT（文字報告），不支援 ANALYTE 數值輸出`,
-            labLabel,
-          );
-        }
-        continue;
-      }
-
-      if (analyte === '') {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '分析項代碼 analyte',
-          '缺少分析項代碼 analyte',
-          labLabel,
-        );
-        continue;
-      }
-
-      const item = resultById.get(meta.resultId)?.items.find((x) => x.id === analyte);
-      if (!item) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '分析項代碼 analyte',
-          `${testRef}（${meta.resultId}）不含項目「${analyte}」（不可跨 Panel 靜默改用其他檢查）`,
-          labLabel,
-        );
-        continue;
-      }
-
-      if (unit !== '' && normalizeLabUnit(unit) !== normalizeLabUnit(item.unit)) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '單位',
-          `單位「${unit}」與遊戲標準單位「${item.unit}」不符（不可靜默換算）`,
-          labLabel,
-        );
-        continue;
-      }
-
-      const dupKey = `${meta.resultId}/${analyte}/${stateKey}`;
-      if (seenCaseLabKeys.has(dupKey)) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（化驗結果）',
-          labRow,
-          '結果項目',
-          `重複的化驗項目（${dupKey}）`,
-          labLabel,
-        );
-        continue;
-      }
-      seenCaseLabKeys.add(dupKey);
-
-      labs.push({
-        testRef: meta.catalogId,
-        resultId: meta.resultId,
-        required,
-        stateKey,
-        analyte,
-        ...(bandId !== '' ? { bandId } : {}),
-        value,
-        unit: item.unit,
-      });
-    }
-
-    // Radiology drafts
-    const caseRadRows = radsByCase.get(casePageId) ?? [];
-    const radiology: CasePackRadiology[] = [];
-    const seenCaseRadKeys = new Set<string>();
-    for (const radRow of caseRadRows) {
-      const radLabel = str(radRow, '檢查名稱') || radRow.id;
-      const radRelIds = extractRelationIds(radRow['對應檢查']);
-      const radCatRow = radRelIds[0] ? radioCatalogByPageId.get(radRelIds[0]) : undefined;
-      const rowStudyId = str(radRow, '檢查 ID（待核對）');
-      const catOrderId = radCatRow ? str(radCatRow, 'Order ID（待核對）') : '';
-
-      if (radCatRow && rowStudyId !== '' && catOrderId !== '' && rowStudyId !== catOrderId) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '檢查 ID（待核對）',
-          `檢查 ID（${rowStudyId}）與目錄「對應檢查」的 Order ID（${catOrderId}）不一致`,
-          radLabel,
-        );
-      }
-
-      const studyRef = rowStudyId || catOrderId;
-      if (studyRef === '') {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '檢查 ID（待核對）',
-          '檢查 ID（待核對）空白，不可猜測（須先在遊戲 order-catalog.json 確認或補齊對應檢查）',
-          radLabel,
-        );
-        continue;
-      }
-
-      const meta = investigationByCatalogId(studyRef);
-      if (!meta) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '檢查 ID（待核對）',
-          `未知影像檢查 ID「${studyRef}」（不在 order-catalog.json）`,
-          radLabel,
-        );
-        continue;
-      }
-
-      if (radLabel.includes('立位') && studyRef === 'img.cxr' && orderById.has('img.cxr.erect')) {
-        pushCaseIssue(
-          'warning',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '檢查 ID（待核對）',
-          '檢查名稱註明「立位」但 ID 為 img.cxr；遊戲另有 img.cxr.erect，請臨床確認',
-          radLabel,
-        );
-      }
-
-      const reportText = str(radRow, '報告內容');
-      if (reportText === '') {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '報告內容',
-          '報告內容空白，不可偽造正常報告',
-          radLabel,
-        );
-        continue;
-      }
-
-      const stateKey = str(radRow, '病例狀態') || '*';
-      if (stateKey !== '*' && !statesByKey.has(stateKey)) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '病例狀態',
-          `病例沒有狀態「${stateKey}」`,
-          radLabel,
-        );
-      }
-
-      const dupKey = `${meta.resultId}/${stateKey}`;
-      if (seenCaseRadKeys.has(dupKey)) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（影像報告）',
-          radRow,
-          '檢查 ID（待核對）',
-          `重複的影像報告（${dupKey}）`,
-          radLabel,
-        );
-        continue;
-      }
-      seenCaseRadKeys.add(dupKey);
-
-      radiology.push({
-        studyRef: meta.catalogId,
-        resultId: meta.resultId,
-        required: bool(radRow, '是否必須 required') ?? true,
-        stateKey,
-        textReport: reportText,
-      });
-    }
-
-    // Drug / fluid drafts
-    const caseDrugRows = drugsByCase.get(casePageId) ?? [];
-    const fluids: CasePackFluid[] = [];
-    for (const drugRow of caseDrugRows) {
-      const drugLabel = str(drugRow, '藥物／方案') || str(drugRow, '藥物／輸液名稱') || drugRow.id;
-      const reminder = str(drugRow, '附加說明／未拆分醫囑提醒');
-      const note = str(drugRow, '來源及備註');
-      const doseText = str(drugRow, '劑量及單位');
-      if (isCompositeUnsplitOrder(drugLabel, `${note} ${doseText}`, reminder)) {
-        pushCaseIssue(
-          'error',
-          '病例項目｜草稿（藥物及輸液方案）',
-          drugRow,
-          '附加說明／未拆分醫囑提醒',
-          `複合或未拆分醫囑「${drugLabel}」尚未獨立拆分（不可自動拆分或改寫為純生理食鹽水）`,
-          drugLabel,
-        );
-        continue;
-      }
-
-      const linkedDrugIds = extractRelationIds(drugRow['對應藥物／輸液']);
-      const linkedCatalog = linkedDrugIds[0]
-        ? drugCatalogByPageId.get(linkedDrugIds[0])
-        : undefined;
-      if (linkedCatalog && mapReviewStatus(str(linkedCatalog, '審核狀態')) !== 'REVIEWED') {
-        if (isRowMarkedActive(drugRow)) {
-          pushCaseIssue(
-            'error',
-            '病例項目｜草稿（藥物及輸液方案）',
-            drugRow,
-            '遊戲啟用狀態',
-            '對應藥物目錄仍為待臨床審核，不可設為 ACTIVE',
-            drugLabel,
-          );
-        }
-      }
-
-      const planType = str(drugRow, '方案類型') || str(drugRow, '類別');
-      if (planType === '輸液 Fluid' || str(drugRow, '溶液代碼 solutionRef') !== '') {
-        const solutionRef = normalizeFluidSolutionRef(
-          str(drugRow, '溶液代碼 solutionRef') || drugLabel,
-        );
-        const volumeMl = num(drugRow, '數值劑量／容量');
-        const unit = str(drugRow, '標準劑量單位');
-        if (volumeMl === null || volumeMl <= 0) {
-          pushCaseIssue(
-            'error',
-            '病例項目｜草稿（藥物及輸液方案）',
-            drugRow,
-            '數值劑量／容量',
-            '輸液方案必須填入大於 0 的容量數值',
-            drugLabel,
-          );
-          continue;
-        }
-        if (unit !== 'mL') {
-          pushCaseIssue(
-            'error',
-            '病例項目｜草稿（藥物及輸液方案）',
-            drugRow,
-            '標準劑量單位',
-            `輸液單位應為 mL（收到「${unit || '(空)'}」）`,
-            drugLabel,
-          );
-          continue;
-        }
-        fluids.push({
-          solutionRef,
-          route: mapRoute(str(drugRow, '途徑') || 'IV'),
-          volumeMl,
-          frequencyOrBolus: str(drugRow, '頻次／速度') || str(drugRow, '頻率／療程') || 'bolus',
-          displayLine: str(drugRow, '方案詳細說明') || drugLabel,
-          attainmentKey: str(drugRow, '達標鍵 attainmentKey') || 'fluid_complete',
-        });
-      }
-    }
-
-    // Only emit a CasePack output if this case had zero errors
-    const hasCaseError = issues.slice(caseIssueStart).some((item) => item.severity === 'error');
-    if (!hasCaseError && caseId !== '' && initialStateKey !== '') {
-      const pack: CasePack = {
-        packVersion: 1,
-        reviewStatus: reviewStatus === 'REVIEWED' ? 'REVIEWED' : 'DRAFT',
-        caseId,
-        wardCode: wards[0] ?? 'SRG',
-        diagnosis: {
-          id: diagnosisId,
-          nameZh: diagnosisNameZh || diagnosisNameEn,
-          nameEn: diagnosisNameEn || diagnosisNameZh,
-          searchTerms,
-        },
-        patient: {
-          codeStatus: codeStatusRaw as 'FULL' | 'DNR',
-          complexity: complexityRaw as 'SIMPLE' | 'COMPLEX' | 'SCENARIO',
-          ...(difficultyRaw !== ''
-            ? { difficulty: difficultyRaw as 'BASIC' | 'INTERMEDIATE' | 'ADVANCED' }
-            : {}),
-          ...(ageMin !== null ? { ageMin } : {}),
-          ...(ageMax !== null ? { ageMax } : {}),
-          ...(sexConstraint ? { sexConstraint } : {}),
-          complaint,
-          allergies: parseList(str(caseRow, '過敏史')),
-          symptomsInitial: statesByKey.get(initialStateKey)?.symptoms ?? [],
-          pastHistory: parseList(str(caseRow, '既往史')),
-          bindPatientName: false,
-        },
-        course: {
-          initialState: initialStateKey,
-          states: [...statesByKey.values()],
-          transitions,
-        },
-        labs,
-        radiology,
-        treatment: {
-          oxygen: {
-            deviceId: 'nc',
-            flowLmin: 2,
-            spo2TargetId: 'standard_94_98',
-            attainmentKey: 'oxygen_complete',
-          },
-          fluids,
-          antibiotics: {
-            setting: 'inpatient_ward_non_severe',
-            attainmentKey: 'abx_ward_regimen',
-            match: 'ANY_REGIMEN',
-            regimens: [],
-            allergyDoNotBlock: true,
-            allergyPenicillinClasses: ['penicillin'],
-          },
-        },
-        rounds: [],
-        notesForMerge: str(caseRow, '來源及備註'),
-      };
-
-      const compiled = compileCasePackResults(pack, { results: refs.results });
-      convertedCases.push({
-        caseId,
-        pageId: caseRow.id,
-        pack,
-        csvBundle: casePackToCsvBundle(pack),
-        caseResults: compiled.rows,
-        compileIssues: compiled.issues,
-      });
-    }
-  }
-
-  // Round Questions validation & conversion (supports both UPDATE_EXISTING and CREATE_NEW)
-  for (const roundRow of snapshot.rounds) {
-    const qText = str(roundRow, '巡房問題') || roundRow.id;
-    const opType = str(roundRow, '題目操作類型');
-    const topicId = str(roundRow, '遊戲題目 ID（待核對）');
-    const reviewStatus = mapReviewStatus(str(roundRow, '審核狀態'));
-
-    if (isRowMarkedActive(roundRow) && reviewStatus !== 'REVIEWED') {
-      issues.push({
-        severity: 'error',
-        sourceDb: '巡房題 Round Questions',
-        pageId: roundRow.id,
-        pageUrl: roundRow.url,
-        label: qText,
-        field: '遊戲啟用狀態',
-        reason: '審核狀態仍為待臨床審核，不可設為 ACTIVE',
-      });
-    }
-
-    const newRelIds = extractRelationIds(roundRow['病例（雙向）']);
-    const legacyRelIds = extractRelationIds(roundRow['舊病例關聯（保留）']);
-    if (
-      newRelIds.length > 0 &&
-      legacyRelIds.length > 0 &&
-      newRelIds.join('|') !== legacyRelIds.join('|')
-    ) {
-      issues.push({
-        severity: 'error',
-        sourceDb: '巡房題 Round Questions',
-        pageId: roundRow.id,
-        pageUrl: roundRow.url,
-        label: qText,
-        field: '病例（雙向）',
-        reason: '病例（雙向）與舊病例關聯（保留）指向不同病例，請先對齊',
-      });
-    }
-    const linkedCasePageId = newRelIds[0] ?? legacyRelIds[0];
-    const linkedCase = linkedCasePageId ? caseByPageId.get(linkedCasePageId) : undefined;
-    const linkedCaseId = linkedCase ? str(linkedCase, '病例 ID / caseId') : '';
-    const linkedDiagnosisId = linkedCase ? str(linkedCase, '診斷 ID') : '';
-
-    if (opType === '' || opType === '待確認') {
-      issues.push({
-        severity: 'error',
-        sourceDb: '巡房題 Round Questions',
-        pageId: roundRow.id,
-        pageUrl: roundRow.url,
-        label: qText,
-        field: '題目操作類型',
-        reason: '必須明確選擇「修改已有題目（必須填遊戲題目 ID）」或「新增診斷／病例題目」',
-      });
-      continue;
-    }
-
-    if (opType.startsWith('修改已有題目')) {
-      if (topicId === '') {
-        issues.push({
-          severity: 'error',
-          sourceDb: '巡房題 Round Questions',
-          pageId: roundRow.id,
-          pageUrl: roundRow.url,
-          label: qText,
-          field: '遊戲題目 ID（待核對）',
-          reason: '修改已有題目時必須填寫遊戲題目 ID（不可為空）',
-        });
-        continue;
-      }
-      const existing = existingTopicById.get(topicId);
-      if (!existing) {
-        issues.push({
-          severity: 'error',
-          sourceDb: '巡房題 Round Questions',
-          pageId: roundRow.id,
-          pageUrl: roundRow.url,
-          label: qText,
-          field: '遊戲題目 ID（待核對）',
-          reason: `未知遊戲題目 ID「${topicId}」（不在 rounds-topics.json）`,
-        });
-        continue;
-      }
-      const nextFacts = existing.keyFacts.map((fact, idx) => {
-        const n = String(idx + 1);
-        const fText = str(roundRow, `答案要點 ${n}`);
-        const fKeywords = parseList(str(roundRow, `要點 ${n} 關鍵字`));
-        return {
-          id: fact.id,
-          text: fText !== '' ? fText : fact.text,
-          ...(fKeywords.length > 0
-            ? { keywords: fKeywords }
-            : fact.keywords
-              ? { keywords: fact.keywords }
-              : {}),
-        };
-      });
-      const catRaw = str(roundRow, '題目分類');
-      const cat = catRaw === '' ? existing.category : mapRoundCategory(catRaw);
-      if (!cat) {
-        issues.push({
-          severity: 'error',
-          sourceDb: '巡房題 Round Questions',
-          pageId: roundRow.id,
-          pageUrl: roundRow.url,
-          label: qText,
-          field: '題目分類',
-          reason: `無效題目分類「${catRaw}」（必須為 ${ROUND_CATEGORIES.join(' / ')}）`,
-        });
-        continue;
-      }
-      const focus = str(roundRow, '題目焦點 focus') || existing.focus;
-      const hints = parseList(str(roundRow, '提示'));
-      const candidate: Record<string, unknown> = {
-        ...existing,
-        category: cat,
-        focus,
-        keyFacts: nextFacts,
-        ...(str(roundRow, '巡房問題') !== '' ? { question: str(roundRow, '巡房問題') } : {}),
-        ...(hints.length > 0 ? { hints } : {}),
-        reviewStatus,
-        ...(str(roundRow, '來源及備註') !== '' ? { note: str(roundRow, '來源及備註') } : {}),
-      };
-      const parsed = roundTopicSchema.safeParse(candidate);
-      if (!parsed.success) {
-        issues.push({
-          severity: 'error',
-          sourceDb: '巡房題 Round Questions',
-          pageId: roundRow.id,
-          pageUrl: roundRow.url,
-          label: qText,
-          field: 'schema',
-          reason: parsed.error.issues.map((i) => i.message).join('；'),
-        });
-        continue;
-      }
-      roundCandidates.push({ mode: 'UPDATE_EXISTING', pageId: roundRow.id, topic: candidate });
-      continue;
-    }
-
-    // CREATE_NEW
-    const diagId = str(roundRow, '適用診斷 ID') || linkedDiagnosisId;
-    const catRaw = str(roundRow, '題目分類');
-    const cat = mapRoundCategory(catRaw);
-    const focus = str(roundRow, '題目焦點 focus');
-    const hints = parseList(str(roundRow, '提示'));
-    const factInputs = [1, 2, 3]
-      .map((n) => ({
-        id: `f${String(n)}`,
-        text: str(roundRow, `答案要點 ${String(n)}`),
-        keywords: parseList(str(roundRow, `要點 ${String(n)} 關鍵字`)),
-      }))
-      .filter((f) => f.text !== '');
-
-    const roundErrorsBefore = issues.length;
-    const failRound = (field: string, reason: string): void => {
-      issues.push({
-        severity: 'error',
-        sourceDb: '巡房題 Round Questions',
-        pageId: roundRow.id,
-        pageUrl: roundRow.url,
-        label: qText,
-        field,
-        reason,
-      });
-    };
-
-    if (diagId === '')
-      failRound('適用診斷 ID', '新增巡房題必須填寫適用診斷 ID（或連結已有診斷 ID 之病例）');
-    if (!cat)
-      failRound(
-        '題目分類',
-        `無效或空白題目分類「${catRaw}」（必須為 HISTORY / PATHOLOGY / PHARMACOLOGY）`,
-      );
-    if (focus === '') failRound('題目焦點 focus', '新增巡房題必須填寫題目焦點 focus');
-    if (factInputs.length < 2) {
-      failRound(
-        '答案要點 1',
-        `新增巡房題至少須填寫 2 個結構化答案要點（目前只有 ${String(factInputs.length)} 個）`,
-      );
-    }
-
-    if (issues.length > roundErrorsBefore || !cat) continue;
-
-    const generatedId =
-      topicId !== ''
-        ? topicId
-        : `${linkedCaseId || diagId}-${cat.toLowerCase()}-${normalizePageId(roundRow.id).slice(0, 8)}`;
-
-    if (existingTopicById.has(generatedId)) {
-      failRound(
-        '遊戲題目 ID（待核對）',
-        `題目 ID「${generatedId}」已存在；若要修改請改選「修改已有題目」`,
-      );
-      continue;
-    }
-
-    const candidate: Record<string, unknown> = {
-      id: generatedId,
-      diagnosisId: diagId,
-      ...(linkedCaseId !== '' ? { caseTemplateId: linkedCaseId } : {}),
-      category: cat,
-      focus,
-      keyFacts: factInputs.map((f) => ({
-        id: f.id,
-        text: f.text,
-        ...(f.keywords.length > 0 ? { keywords: f.keywords } : {}),
-      })),
-      ...(str(roundRow, '巡房問題') !== '' ? { question: str(roundRow, '巡房問題') } : {}),
-      ...(hints.length > 0 ? { hints } : {}),
-      reviewStatus,
-      note: str(roundRow, '來源及備註') || 'Notion 草稿匯入，待臨床審核。',
-    };
-
-    const parsed = roundTopicSchema.safeParse(candidate);
-    if (!parsed.success) {
-      failRound('schema', parsed.error.issues.map((i) => i.message).join('；'));
-      continue;
-    }
-    roundCandidates.push({ mode: 'CREATE_NEW', pageId: roundRow.id, topic: candidate });
-  }
-
-  const errorCount = issues.filter((i) => i.severity === 'error').length;
-  const warningCount = issues.filter((i) => i.severity === 'warning').length;
+  const sink = new IssueSink();
+  const index = buildCatalogIndex(snapshot);
+  const labs = planLabs(snapshot, sink);
+  const radios = planRadios(snapshot, sink);
+  const drugs = planDrugs(snapshot, sink);
+  const cases = planCases(snapshot, refs, index, sink);
+  const rounds = planRounds(snapshot, sink);
+  const errors = sink.issues.filter((i) => i.severity === 'error').length;
   const summary = [
-    `Notion 驗證摘要：錯誤 ${String(errorCount)} 筆、警告 ${String(warningCount)} 筆`,
-    `可轉換病例：${String(convertedCases.length)} / ${String(snapshot.cases.length)}；可轉換巡房題：${String(roundCandidates.length)} / ${String(snapshot.rounds.length)}`,
+    `病例：${String(cases.length)} / ${String(snapshot.cases.length)}；巡房題：${String(rounds.length)} / ${String(snapshot.rounds.length)}`,
+    `目錄：Lab ${String(labs.length)}、Radio ${String(radios.length)}、Drug ${String(drugs.length)}`,
+    `錯誤 ${String(errors)}；警告 ${String(sink.issues.length - errors)}`,
   ];
-
-  return { issues, convertedCases, roundCandidates, summary };
+  return { issues: sink.issues, cases, rounds, labs, radios, drugs, summary };
 }
 
 export function formatNotionIssue(issue: NotionIssue): string {
@@ -1662,9 +1071,7 @@ export function formatNotionIssue(issue: NotionIssue): string {
 }
 
 function readRowsFile(path: string): NotionRow[] {
-  if (!existsSync(path)) {
-    throw new Error(`找不到 Notion 快照檔案：${path}`);
-  }
+  if (!existsSync(path)) throw new Error(`找不到 Notion 快照檔案：${path}`);
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
   if (Array.isArray(parsed)) return parsed as NotionRow[];
   if (
@@ -1677,102 +1084,21 @@ function readRowsFile(path: string): NotionRow[] {
   throw new Error(`快照檔案格式不符（預期陣列或 { results: [...] }）：${path}`);
 }
 
-export const CASE_ITEMS_DB_NAME = '病例項目｜草稿';
-export const CASE_ITEMS_SNAPSHOT_FILE = '13_case_items.json';
-export const CASE_ITEM_TYPE_LAB = '化驗結果';
-export const CASE_ITEM_TYPE_RADIOLOGY = '影像報告';
-export const CASE_ITEM_TYPE_DRUG = '藥物及輸液方案';
-
-export interface SplitCaseItemsResult {
-  readonly labDrafts: readonly NotionRow[];
-  readonly radiologyDrafts: readonly NotionRow[];
-  readonly drugFluidDrafts: readonly NotionRow[];
-  readonly issues: readonly NotionIssue[];
-}
-
-/**
- * 將合併後的「病例項目｜草稿」資料庫列，按「項目類型」拆回化驗／影像／藥物三組，
- * 並補上舊欄位名稱（結果項目／檢查名稱／藥物／輸液名稱），令後續驗證與轉換邏輯不變。
- * 項目類型空白或不認識的列不會被猜測歸類，只會回報錯誤。
- */
-export function splitCaseItems(rows: readonly NotionRow[]): SplitCaseItemsResult {
-  const labDrafts: NotionRow[] = [];
-  const radiologyDrafts: NotionRow[] = [];
-  const drugFluidDrafts: NotionRow[] = [];
-  const issues: NotionIssue[] = [];
-
-  for (const row of rows) {
-    const type = str(row, '項目類型');
-    const title = str(row, '項目名稱');
-    const withTitle = (legacyKey: string): NotionRow =>
-      str(row, legacyKey) === '' && title !== '' ? { ...row, [legacyKey]: title } : row;
-
-    if (type === CASE_ITEM_TYPE_LAB) {
-      labDrafts.push(withTitle('結果項目'));
-    } else if (type === CASE_ITEM_TYPE_RADIOLOGY) {
-      radiologyDrafts.push(withTitle('檢查名稱'));
-    } else if (type === CASE_ITEM_TYPE_DRUG) {
-      drugFluidDrafts.push(withTitle('藥物／輸液名稱'));
-    } else {
-      issues.push({
-        severity: 'error',
-        sourceDb: CASE_ITEMS_DB_NAME,
-        pageId: row.id,
-        pageUrl: row.url,
-        label: title !== '' ? title : undefined,
-        field: '項目類型',
-        reason:
-          type === ''
-            ? `項目類型空白；必須是「${CASE_ITEM_TYPE_LAB}」、「${CASE_ITEM_TYPE_RADIOLOGY}」或「${CASE_ITEM_TYPE_DRUG}」`
-            : `項目類型「${type}」不是有效選項；此列不會被轉換`,
-      });
-    }
-  }
-
-  return { labDrafts, radiologyDrafts, drugFluidDrafts, issues };
-}
-
 export function loadSnapshotFromDir(dir: string): NotionSnapshotBundle {
-  const common = {
+  return {
     cases: readRowsFile(join(dir, '02_case_scenarios.json')),
     rounds: readRowsFile(join(dir, '03_round_questions.json')),
-    states: readRowsFile(join(dir, '06_case_states.json')),
-    transitions: readRowsFile(join(dir, '07_case_transitions.json')),
     drugCatalog: readRowsFile(join(dir, '09_drug_catalog.json')),
     labCatalog: readRowsFile(join(dir, '10_lab_catalog.json')),
     radioCatalog: readRowsFile(join(dir, '11_radio_catalog.json')),
-  };
-
-  const unifiedPath = join(dir, CASE_ITEMS_SNAPSHOT_FILE);
-  if (existsSync(unifiedPath)) {
-    const split = splitCaseItems(readRowsFile(unifiedPath));
-    return {
-      ...common,
-      labDrafts: split.labDrafts,
-      radiologyDrafts: split.radiologyDrafts,
-      drugFluidDrafts: split.drugFluidDrafts,
-      loadIssues: split.issues,
-    };
-  }
-
-  return {
-    ...common,
-    radiologyDrafts: readRowsFile(join(dir, '04_case_radiology_drafts.json')),
-    drugFluidDrafts: readRowsFile(join(dir, '05_case_drug_fluid_regimens_drafts.json')),
-    labDrafts: readRowsFile(join(dir, '08_case_lab_results_drafts.json')),
   };
 }
 
 export function loadGameReferenceData(dataDir: string): GameReferenceData {
   const readJson = (file: string): unknown => JSON.parse(readFileSync(join(dataDir, file), 'utf8'));
   return {
-    orderCatalog: readJson('order-catalog.json') as GameReferenceData['orderCatalog'],
-    results: readJson('results.json') as GameReferenceData['results'],
-    formulary: readJson('formulary.json') as GameReferenceData['formulary'],
     rhythms: readJson('rhythms.json') as GameReferenceData['rhythms'],
     aclsTransitions: readJson('acls-transitions.json') as GameReferenceData['aclsTransitions'],
-    caseTemplates: readJson('case-templates.json') as GameReferenceData['caseTemplates'],
-    roundsTopics: readJson('rounds-topics.json') as GameReferenceData['roundsTopics'],
   };
 }
 
@@ -1812,24 +1138,11 @@ export function writeConvertedNotionOutputs(
     log(`✅ 已寫入 ${targetPath}`);
   };
 
-  for (const converted of plan.convertedCases) {
-    const caseDir = join(options.outDir, 'cases', converted.caseId);
-    writeAtomicWithBackup(join(caseDir, 'case-pack.json'), casePackToJson(converted.pack));
-    for (const [csvName, csvBody] of Object.entries(converted.csvBundle)) {
-      writeAtomicWithBackup(join(caseDir, 'csv', csvName), `\uFEFF${csvBody}`);
-    }
-    writeAtomicWithBackup(
-      join(caseDir, 'case-results.candidate.json'),
-      `${JSON.stringify(converted.caseResults, null, 2)}\n`,
-    );
-  }
-
-  if (plan.roundCandidates.length > 0) {
-    writeAtomicWithBackup(
-      join(options.outDir, 'rounds-candidates.json'),
-      `${JSON.stringify(plan.roundCandidates, null, 2)}\n`,
-    );
-  }
-
+  const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+  writeAtomicWithBackup(join(options.outDir, 'case-scenarios.candidate.json'), json(plan.cases));
+  writeAtomicWithBackup(join(options.outDir, 'round-questions.candidate.json'), json(plan.rounds));
+  writeAtomicWithBackup(join(options.outDir, 'lab-catalog.candidate.json'), json(plan.labs));
+  writeAtomicWithBackup(join(options.outDir, 'radio-catalog.candidate.json'), json(plan.radios));
+  writeAtomicWithBackup(join(options.outDir, 'drug-catalog.candidate.json'), json(plan.drugs));
   return true;
 }

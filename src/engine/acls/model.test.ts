@@ -176,8 +176,8 @@ describe('ROSC 機率模型：性質', () => {
   it('處理真正存在嘅可逆病因 ≥ 冇處理；處理唔存在嘅病因冇影響', () => {
     fc.assert(
       fc.property(anyResus, (r) => {
-        const withCause = { ...r, causeIds: ['cause.thrombosis'] };
-        const treated = { ...withCause, treatedCauses: ['cause.thrombosis'] };
+        const withCause = { ...r, causeIds: ['cause.thrombosis-coronary'] };
+        const treated = { ...withCause, treatedCauses: ['cause.thrombosis-coronary'] };
         const irrelevant = { ...withCause, treatedCauses: ['cause.tamponade'] };
         expect(p(treated)).toBeGreaterThanOrEqual(p(withCause));
         expect(p(irrelevant)).toBe(p(withCause));

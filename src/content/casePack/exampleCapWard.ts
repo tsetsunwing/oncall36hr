@@ -15,7 +15,6 @@ export const EXAMPLE_CAP_WARD_PACK: CasePack = {
   },
   patient: {
     codeStatus: 'FULL',
-    complexity: 'COMPLEX',
     difficulty: 'INTERMEDIATE',
     complaint: '發燒、咳嗽、氣促',
     allergies: ['penicillin'],

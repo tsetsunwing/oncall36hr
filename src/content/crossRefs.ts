@@ -3,7 +3,7 @@ import { validateCaseResults } from './caseResultRefs';
 import type { GameConfig } from './schema/config';
 import type { ContentIssue } from './schema/issues';
 import { ENDING_REASONS, ROUND_CATEGORIES, SELF_CARE_IDS } from './schema/m6Tables';
-import { ACLS_ACTIONS } from './schema/m2Tables';
+import { ACLS_ACTIONS, VITAL_KEYS } from './schema/m2Tables';
 import { CONCERN_CATEGORIES } from './schema/m3Tables';
 import { DEATH_STEPS } from './schema/m5Tables';
 import type { Tables } from './schema/tables';
@@ -582,6 +582,42 @@ function validateAcls(
     for (const cause of tpl.reversibleCauseIds) {
       if (!causeIds.has(cause)) {
         add('case-templates', `${String(i)}.reversibleCauseIds`, `未知病因：${cause}`);
+      }
+    }
+    if (tpl.worseToArrestMin !== undefined) {
+      const fsm = tables['case-fsm'].find((f) => f.id === tpl.fsmId);
+      const states = fsm ? Object.values(fsm.states) : [];
+      if (tpl.reversibleCauseIds.length === 0) {
+        add(
+          'case-templates',
+          `${String(i)}.worseToArrestMin`,
+          '設咗惡化至心停時間必須至少標記一個可逆病因',
+        );
+      }
+      if (!states.some((st) => st.worsening)) {
+        add('case-templates', `${String(i)}.worseToArrestMin`, '對應 FSM 冇任何 worsening 狀態');
+      }
+      if (!states.some((st) => st.arrest)) {
+        add('case-templates', `${String(i)}.worseToArrestMin`, '對應 FSM 冇心停（arrest）狀態');
+      }
+    }
+  });
+
+  const labItemIds = new Set(
+    tables.results.flatMap((r) => (r.kind === 'PANEL' ? r.items.map((item) => item.id) : [])),
+  );
+  tables['acls-transitions'].forEach((row, i) => {
+    if (row.kind !== 'CAUSE') return;
+    const { monitor } = row;
+    const at = `${String(i)}.monitor`;
+    if (monitor.kind === 'LAB' && !labItemIds.has(monitor.key)) {
+      add('acls-transitions', at, `心停閾值監察引用未知化驗項目：${monitor.key}`);
+    }
+    if (monitor.kind === 'VITAL') {
+      for (const key of [monitor.key, ...(monitor.companions ?? []).map((c) => c.key)]) {
+        if (!(VITAL_KEYS as readonly string[]).includes(key)) {
+          add('acls-transitions', at, `心停閾值監察引用未知生命徵象：${key}`);
+        }
       }
     }
   });
