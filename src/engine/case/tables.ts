@@ -632,6 +632,8 @@ export type RoundCategory = 'HISTORY' | 'PATHOLOGY' | 'PHARMACOLOGY';
 export interface RoundTopicRow {
   id: string;
   diagnosisId: string;
+  /** 可選：僅匹配指定病例模板 ID（如 srg-io-draft-01）；未填時按 diagnosisId 匹配同診斷所有病例 */
+  caseTemplateId?: string | undefined;
   category: RoundCategory;
   focus: string;
   keyFacts: readonly {

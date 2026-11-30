@@ -61,6 +61,8 @@
     "content:import:drugs": "tsx scripts/content-kit.ts drugs:import",
     "content:import:cases": "tsx scripts/content-kit.ts cases:import",
     "content:import:rounds": "tsx scripts/content-kit.ts rounds:import",
+    "content:notion:validate": "tsx scripts/notion-sync.ts validate",
+    "content:notion:convert": "tsx scripts/notion-sync.ts convert",
     "eval:prompts": "tsx scripts/prompt-eval.ts",
     "test": "vitest run",
     "test:watch": "vitest",

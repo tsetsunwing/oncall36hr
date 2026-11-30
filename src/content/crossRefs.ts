@@ -665,10 +665,21 @@ function validateShift(
     if (!ruleIds.has(rule)) add('scoring-rules', rule, `缺少 M6 必需規則：${rule}`);
   }
 
+  const templateIds = new Set(tables['case-templates'].map((t) => t.id));
   const diagnoses = new Set(tables['case-templates'].flatMap((t) => t.diagnosisIds));
   const seen = new Set<string>();
   topics.forEach((row, i) => {
-    seen.add(`${row.diagnosisId}/${row.category}`);
+    if (row.caseTemplateId !== undefined) {
+      if (!templateIds.has(row.caseTemplateId)) {
+        add(
+          'rounds-topics',
+          `${String(i)}.caseTemplateId`,
+          `未知 case-templates：${row.caseTemplateId}`,
+        );
+      }
+    } else {
+      seen.add(`${row.diagnosisId}/${row.category}`);
+    }
     if (!diagnoses.has(row.diagnosisId)) {
       add('rounds-topics', `${String(i)}.diagnosisId`, `冇病例用到診斷：${row.diagnosisId}`);
     }

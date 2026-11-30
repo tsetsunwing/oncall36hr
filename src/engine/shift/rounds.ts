@@ -40,7 +40,9 @@ const gradePayload = z.object({
 
 export function topicsFor(ctx: EngineContext, patient: Patient): RoundTopicRow[] {
   return ctx.tables['rounds-topics'].filter((t) =>
-    patient.hidden.diagnosisIds.includes(t.diagnosisId),
+    t.caseTemplateId !== undefined
+      ? t.caseTemplateId === patient.hidden.caseTemplateId
+      : patient.hidden.diagnosisIds.includes(t.diagnosisId),
   );
 }
 
