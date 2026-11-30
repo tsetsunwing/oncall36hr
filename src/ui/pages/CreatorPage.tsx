@@ -175,9 +175,7 @@ export function CreatorPage() {
       pack.patient.ageMin > pack.patient.ageMax
     ) {
       list.push('年齡下限大於年齡上限');
-    } else if (
-      Math.max(18, pack.patient.ageMin ?? 18) > Math.min(90, pack.patient.ageMax ?? 90)
-    ) {
+    } else if (Math.max(18, pack.patient.ageMin ?? 18) > Math.min(90, pack.patient.ageMax ?? 90)) {
       list.push('年齡限制與成人範圍（18–90）交集為空');
     }
     if (pack.course.states.some((s) => !s.vitals.spo2.bandId)) list.push('有階段未選 SpO2 band');
@@ -452,19 +450,19 @@ export function CreatorPage() {
                   value={pack.patient.difficulty ?? ''}
                   options={SCENARIO_DIFFICULTY_OPTIONS}
                   emptyLabel="（未指定）"
-                    onChange={(next) => {
-                      const rest = { ...pack.patient };
-                      delete rest.difficulty;
-                      const difficulty =
-                        next === 'BASIC' || next === 'INTERMEDIATE' || next === 'ADVANCED'
-                          ? next
-                          : undefined;
-                      updatePack({
-                        ...pack,
-                        patient: difficulty ? { ...rest, difficulty } : rest,
-                      });
-                    }}
-                  />
+                  onChange={(next) => {
+                    const rest = { ...pack.patient };
+                    delete rest.difficulty;
+                    const difficulty =
+                      next === 'BASIC' || next === 'INTERMEDIATE' || next === 'ADVANCED'
+                        ? next
+                        : undefined;
+                    updatePack({
+                      ...pack,
+                      patient: difficulty ? { ...rest, difficulty } : rest,
+                    });
+                  }}
+                />
                 <Field label="年齡下限（空白＝隨機）">
                   <input
                     type="number"
@@ -519,7 +517,8 @@ export function CreatorPage() {
               </div>
               {selectedWard && !selectedWard.isOpen ? (
                 <p role="note" className="creator-hint">
-                  注意：「{selectedWard.label}」屬於第二階段規劃，現時尚未開放遊玩，僅作預先建檔用途。
+                  注意：「{selectedWard.label}
+                  」屬於第二階段規劃，現時尚未開放遊玩，僅作預先建檔用途。
                 </p>
               ) : null}
               <Field label="主訴">

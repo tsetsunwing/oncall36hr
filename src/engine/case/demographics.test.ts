@@ -73,14 +73,17 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
       expect(d.age).toBeLessThanOrEqual(75);
     }
 
-    expect(() =>
-      pickDemographics('bad', 'p1', config, { ageMin: 95, ageMax: 100 }),
-    ).toThrow(/無交集/);
+    expect(() => pickDemographics('bad', 'p1', config, { ageMin: 95, ageMax: 100 })).toThrow(
+      /無交集/,
+    );
     expect(hasDemographicIntersection(config, { ageMin: 95, ageMax: 100 })).toBe(false);
     expect(fitsDemographicConstraint({ sex: 'M', age: 70 }, { sexConstraint: 'F' })).toBe(false);
-    expect(fitsDemographicConstraint({ sex: 'F', age: 70 }, { ageMin: 65, ageMax: 75, sexConstraint: 'F' })).toBe(
-      true,
-    );
+    expect(
+      fitsDemographicConstraint(
+        { sex: 'F', age: 70 },
+        { ageMin: 65, ageMax: 75, sexConstraint: 'F' },
+      ),
+    ).toBe(true);
   });
 
   it('配對病房病例模板時只派給符合病人，空交集／無匹配產出略過報告且不靜靜放寬', () => {
@@ -102,7 +105,12 @@ describe('pickDemographics（遊戲隨機抽性別同年齡）', () => {
       deathCause: 'arrest',
     };
     const femaleOnly: CaseTemplateRow = { ...baseTemplate, id: 't-female', sexConstraint: 'F' };
-    const impossibleAge: CaseTemplateRow = { ...baseTemplate, id: 't-bad', ageMin: 95, ageMax: 100 };
+    const impossibleAge: CaseTemplateRow = {
+      ...baseTemplate,
+      id: 't-bad',
+      ageMin: 95,
+      ageMax: 100,
+    };
 
     const report = filterWardTemplatesWithReport([femaleOnly, impossibleAge], config);
     expect(report.eligible.map((t) => t.id)).toEqual(['t-female']);

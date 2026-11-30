@@ -50,10 +50,7 @@ export interface FluidCompletionEvaluation {
   readonly hasCompletedOrder: boolean;
 }
 
-function bagInfusedMl(
-  bag: NonNullable<Order['fluidBags']>[number],
-  t: number,
-): number {
+function bagInfusedMl(bag: NonNullable<Order['fluidBags']>[number], t: number): number {
   if (t <= bag.startAt) return 0;
   const span = bag.scheduledEndAt - bag.startAt;
   if (span <= 0) return bag.volumeMl;
@@ -110,8 +107,7 @@ export function evaluateFluidComplete(
     }
   }
 
-  const complete =
-    infusedMl >= rule.volumeMl && (!rule.requireCompleted || hasCompletedOrder);
+  const complete = infusedMl >= rule.volumeMl && (!rule.requireCompleted || hasCompletedOrder);
 
   return {
     complete,

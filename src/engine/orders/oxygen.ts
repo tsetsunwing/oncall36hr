@@ -152,11 +152,7 @@ export function getOrderedSpo2Target(order: OxygenOrderLike): OrderedOxygenMeta 
   return order.params.oxygen ?? null;
 }
 
-export type OxygenTargetEvalStatus =
-  | 'MET'
-  | 'BELOW_TARGET'
-  | 'ABOVE_TARGET'
-  | 'NO_TARGET_SET';
+export type OxygenTargetEvalStatus = 'MET' | 'BELOW_TARGET' | 'ABOVE_TARGET' | 'NO_TARGET_SET';
 
 export interface OxygenTargetEvaluation {
   readonly status: OxygenTargetEvalStatus;
