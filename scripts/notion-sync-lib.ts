@@ -89,6 +89,8 @@ export interface ActionCandidate {
   readonly catalog: readonly CatalogMatch[];
   readonly dose: ActionDose | null;
   readonly route: string;
+  /** 藥物處理的頻次（STAT、Q8H 等）；沒有或不是藥物時為空字串。 */
+  readonly frequency: string;
   /** Action 目錄「參數單位」所要求的數值（例如 Fluid restriction 1.5 L/day）。 */
   readonly param: ActionParam | null;
 }
@@ -602,6 +604,7 @@ function matchActionToCatalog(text: string, index: readonly CatalogEntry[]): Cat
   return [...best.values()].map((hit) => toMatch(hit.entry));
 }
 
+/** 化驗／影像結果名稱只接受與目錄名稱、別名或括號縮寫完全相同（不分大小寫及空白），不做模糊猜測。 */
 function findCatalogByName(
   name: string,
   kind: CatalogKind,
@@ -609,17 +612,7 @@ function findCatalogByName(
 ): CatalogEntry | null {
   const key = normalizeName(name);
   if (key === '') return null;
-  const pool = index.filter((e) => e.kind === kind);
-  const exact = pool.find((e) => e.keys.includes(key));
-  if (exact) return exact;
-  let best: { entry: CatalogEntry; length: number } | null = null;
-  for (const entry of pool) {
-    for (const candidate of entry.keys) {
-      if (candidate.length < 3 || !key.includes(candidate)) continue;
-      if (!best || candidate.length > best.length) best = { entry, length: candidate.length };
-    }
-  }
-  return best?.entry ?? null;
+  return index.find((e) => e.kind === kind && e.keys.includes(key)) ?? null;
 }
 
 const LAB_LINE = /^(.*?)(?:\s*[:：=]\s*|\s+)(-?\d+(?:\.\d+)?)\s*(.*)$/u;
@@ -645,7 +638,10 @@ function parseLabLine(
   const unit = (panelMatch ? tail.slice(0, panelMatch.index) : tail).trim();
   const entry = findCatalogByName(name, 'LAB', index);
   if (!entry) {
-    report('warning', `化驗項目「${name}」對應不到 Lab 目錄的檢查名稱（括號內縮寫亦可）`);
+    report(
+      'error',
+      `化驗項目「${name}」與 Lab 目錄的檢查名稱不完全相同，不會模糊猜測；請改用目錄名稱或括號內縮寫`,
+    );
     return { text, name, value, unit, panel, catalog: null };
   }
   if (unit !== '' && entry.noUnit === true) {
@@ -673,9 +669,14 @@ function parseImagingLine(
   const name = (split?.[1] ?? text).trim();
   const reportText = (split?.[2] ?? '').trim();
   const entry = findCatalogByName(name, 'RADIO', index);
-  if (!entry) report('warning', `影像／檢查「${name}」對應不到 Radio 目錄的檢查名稱`);
+  if (!entry) {
+    report(
+      'error',
+      `影像／檢查「${name}」與 Radio 目錄的檢查名稱不完全相同，不會模糊猜測；請改用目錄名稱`,
+    );
+  }
   if (reportText === '')
-    report('warning', `影像／檢查「${name}」未填報告內容（格式：檢查名稱：報告）`);
+    report('error', `影像／檢查「${name}」未填報告內容（格式：檢查名稱：報告）`);
   return { text, name, report: reportText, catalog: entry ? toMatch(entry) : null };
 }
 
@@ -695,21 +696,46 @@ const DOSE_UNITS: Readonly<Record<string, { unit: string; factor: number }>> = {
 
 const ROUTE_TOKENS: readonly string[] = ['IV infusion', 'IV', 'IM', 'SC', 'SL', 'PO', 'NEB', 'IO'];
 
-/** 「500 mL IV」→ 劑量（換算至目錄單位）同途徑。 */
-export function parseDoseDetail(detail: string): { dose: ActionDose | null; route: string } {
-  const doseMatch = /(\d+(?:\.\d+)?)\s*(microgram|mcg|µg|mg|g|ml|l|mmol|units?|iu)\b/iu.exec(
-    detail,
-  );
+const FREQUENCY_PATTERN =
+  /(?:^|[^A-Za-z0-9])(STAT|ONCE|OD|QD|BD|BID|TDS|TID|QID|NOCTE|ON|PRN|Q(?:1|2|3|4|6|8|12|24)H)(?![A-Za-z0-9])/iu;
+
+export interface ParsedDoseDetail {
+  readonly dose: ActionDose | null;
+  readonly route: string;
+  readonly frequency: string;
+  /** 劑量、途徑、頻次都拆走之後剩下的文字；不是空的代表有東西轉換不了。 */
+  readonly leftover: string;
+}
+
+/** 「500 mL IV STAT」→ 劑量（換算至目錄單位）、途徑、頻次，及無法辨識的剩餘文字。 */
+export function parseDoseDetail(detail: string): ParsedDoseDetail {
+  let rest = detail;
+  const doseMatch = /(\d+(?:\.\d+)?)\s*(microgram|mcg|µg|mg|g|ml|l|mmol|units?|iu)\b/iu.exec(rest);
   let dose: ActionDose | null = null;
   if (doseMatch?.[1] && doseMatch[2]) {
     const conv = DOSE_UNITS[doseMatch[2].toLowerCase()];
-    if (conv) dose = { value: Number(doseMatch[1]) * conv.factor, unit: conv.unit };
+    if (conv) {
+      dose = { value: Number(doseMatch[1]) * conv.factor, unit: conv.unit };
+      rest = rest.replace(doseMatch[0], ' ');
+    }
   }
-  const upper = detail.toUpperCase();
-  const route = ROUTE_TOKENS.find((r) =>
-    new RegExp(`(?:^|[^A-Z])${r.toUpperCase()}(?:$|[^A-Z])`, 'u').test(upper),
-  );
-  return { dose, route: route ?? '' };
+  let route = '';
+  for (const token of ROUTE_TOKENS) {
+    const pattern = new RegExp(`(^|[^A-Za-z])${token}(?![A-Za-z])`, 'iu');
+    const hit = pattern.exec(rest);
+    if (hit) {
+      route = token;
+      rest = rest.replace(pattern, '$1 ');
+      break;
+    }
+  }
+  let frequency = '';
+  const freqMatch = FREQUENCY_PATTERN.exec(rest);
+  if (freqMatch?.[1]) {
+    frequency = freqMatch[1].toUpperCase();
+    rest = rest.replace(freqMatch[1], ' ');
+  }
+  return { dose, route, frequency, leftover: rest.replace(/[\s,，、；;|]+/gu, ' ').trim() };
 }
 
 function parseActionLine(
@@ -722,14 +748,23 @@ function parseActionLine(
   const text = line.replace(MENTION_TAG, (_m, _url, label) => String(label ?? '')).trim();
   const detail = line.replace(MENTION_TAG, '').replace(/\s+/gu, ' ').trim();
   if (mentions.length === 0) {
-    const catalog = matchActionToCatalog(text, index);
+    const suggestion = matchActionToCatalog(text, index)
+      .map((m) => m.name)
+      .join('、');
     report(
-      'warning',
-      catalog.length === 0
-        ? `處理「${text}」未用 @ 提及目錄頁面，亦對應不到任何目錄（請 @ 提及 Drug／Action 目錄頁面）`
-        : `處理「${text}」未用 @ 提及目錄頁面，只靠名稱估計對應；請改用 @ 提及以精確對應遊戲`,
+      'error',
+      `處理「${text}」沒有用 @ 提及目錄頁面，不會按名稱猜測對應${suggestion === '' ? '（目錄內也找不到相近名稱）' : `（相近目錄項目：${suggestion}）`}；請 @ 提及 Drug／Action 目錄頁面`,
     );
-    return { text, detail: '', viaMention: false, catalog, dose: null, route: '', param: null };
+    return {
+      text,
+      detail: '',
+      viaMention: false,
+      catalog: [],
+      dose: null,
+      route: '',
+      frequency: '',
+      param: null,
+    };
   }
   const catalog: CatalogMatch[] = [];
   for (const mention of mentions) {
@@ -742,18 +777,32 @@ function parseActionLine(
       );
       continue;
     }
+    if (normalizeName(mention[2] ?? '') !== normalizeName(entry.name)) {
+      report(
+        'error',
+        `@ 提及顯示「${mention[2] ?? ''}」與目錄現時名稱「${entry.name}」不一致（可能改名或提及指向錯頁），請重新 @ 提及`,
+      );
+    }
     catalog.push(toMatch(entry));
   }
   const drugEntry = mentions
     .map((m) => byId.get(normalizePageId(m[1] ?? '')))
     .find((e): e is CatalogEntry => e?.kind === 'DRUG');
-  const { dose, route } = parseDoseDetail(detail);
+  const parsed = parseDoseDetail(detail);
+  const { dose, route, frequency } = parsed;
   if (drugEntry?.drug) {
     const d = drugEntry.drug;
+    const checkable = d.doseUnit !== '' && d.routes.length > 0;
+    if (!checkable) {
+      report(
+        'error',
+        `「${drugEntry.name}」在 Drug 目錄未填${d.doseUnit === '' ? '劑量單位' : ''}${d.doseUnit === '' && d.routes.length === 0 ? '及' : ''}${d.routes.length === 0 ? '途徑' : ''}，無法核對劑量及途徑；請先補目錄，不會用猜的`,
+      );
+    }
     if (!dose) {
-      report('warning', `藥物「${drugEntry.name}」未填劑量（例：${drugEntry.name} 40 mg IV）`);
-    } else {
-      if (d.doseUnit !== '' && d.doseUnit !== dose.unit) {
+      report('error', `藥物「${drugEntry.name}」未填劑量（例：${drugEntry.name} 40 mg IV STAT）`);
+    } else if (d.doseUnit !== '') {
+      if (d.doseUnit !== dose.unit) {
         report(
           'error',
           `「${drugEntry.name}」劑量單位「${dose.unit}」與 Drug 目錄劑量單位「${d.doseUnit}」不一致`,
@@ -764,16 +813,34 @@ function parseActionLine(
       ) {
         report(
           'error',
-          `「${drugEntry.name}」劑量 ${String(dose.value)} ${dose.unit} 超出目錄單次劑量範圍 ${String(d.doseMin ?? '—')}–${String(d.doseMax ?? '—')}`,
+          `「${drugEntry.name}」劑量 ${String(dose.value)} ${dose.unit} 超出目錄輸入範圍 ${String(d.doseMin ?? '—')}–${String(d.doseMax ?? '—')}（只是輸入防呆，不代表臨床安全；範圍內亦須臨床審核）`,
         );
       }
     }
-    const routeOk = (r: string): boolean =>
-      d.routes.includes(r) || (r.startsWith('IV') && d.routes.some((x) => x.startsWith('IV')));
-    if (route !== '' && d.routes.length > 0 && !routeOk(route)) {
+    if (route === '') {
       report(
         'error',
-        `「${drugEntry.name}」途徑「${route}」不在 Drug 目錄途徑 ${d.routes.join('／')}`,
+        `藥物「${drugEntry.name}」未填途徑（目錄途徑：${d.routes.join('／') || '未填'}）`,
+      );
+    } else if (
+      d.routes.length > 0 &&
+      !d.routes.some((r) => r.toUpperCase() === route.toUpperCase())
+    ) {
+      report(
+        'error',
+        `「${drugEntry.name}」途徑「${route}」不在 Drug 目錄途徑 ${d.routes.join('／')}；IV 與 IV infusion 視為不同途徑，不會自動互換，請改寫或由臨床審核後修改目錄`,
+      );
+    }
+    if (frequency === '') {
+      report(
+        'error',
+        `藥物「${drugEntry.name}」未填頻次（例：STAT、Q8H、TDS、PRN）；不會自行假設頻次`,
+      );
+    }
+    if (parsed.leftover !== '') {
+      report(
+        'error',
+        `「${drugEntry.name}」處理行有無法辨識的文字「${parsed.leftover}」，未能轉換`,
       );
     }
   }
@@ -801,12 +868,18 @@ function parseActionLine(
       ) {
         report(
           'error',
-          `「${actionEntry.name}」數值 ${String(value)} ${spec.paramUnit} 超出目錄範圍 ${String(spec.paramMin ?? '—')}–${String(spec.paramMax ?? '—')}`,
+          `「${actionEntry.name}」數值 ${String(value)} ${spec.paramUnit} 超出目錄輸入範圍 ${String(spec.paramMin ?? '—')}–${String(spec.paramMax ?? '—')}（只是輸入防呆，來源待確認，不是臨床規則）`,
         );
       }
     }
   }
-  return { text, detail, viaMention: true, catalog, dose, route, param };
+  if (spec?.paramUnit === '' && detail !== '') {
+    report(
+      'warning',
+      `處理「${actionEntry?.name ?? text}」不帶參數，後面的文字「${detail}」不會轉換成遊戲資料`,
+    );
+  }
+  return { text, detail, viaMention: true, catalog, dose, route, frequency, param };
 }
 
 /** 同一欄內不可同時選取同一互斥群組的兩項處理（例如兩種主飲食）。 */

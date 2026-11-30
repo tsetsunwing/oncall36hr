@@ -16,6 +16,11 @@ import {
 const noop = (): void => undefined;
 const REFS = loadGameReferenceData(resolve(process.cwd(), 'src', 'content', 'data'));
 
+const NS_ID = '44444444444444444444444444444444';
+const VITALS_ID = '99999999999999999999999999999999';
+const mention = (id: string, label: string): string =>
+  `<mention url="https://app.notion.com/p/${id}">${label}</mention>`;
+
 const tempDirs: string[] = [];
 function makeTmpDir(): string {
   const dir = mkdtempSync(join(tmpdir(), 'notion-sync-test-'));
@@ -66,7 +71,7 @@ function caseRow(overrides: Record<string, unknown> = {}): NotionRow {
     '初始｜症狀及徵象': '- 腹痛\n- 嘔吐',
     '初始｜化驗': 'K+ 3.1 mmol/L\nHb 11 g/dL',
     '初始｜影像及檢查': 'CXR：無明顯異常',
-    '初始｜關鍵處理（→治療中）': '1. Normal saline 500 mL 靜脈輸液\n2. 禁食',
+    '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} 500 mL IV STAT<br />${mention(VITALS_ID, 'Vital signs')}`,
     審核狀態: '待臨床審核',
     技術驗證狀態: '未驗證',
     遊戲啟用狀態: 'INACTIVE（未啟用）',
@@ -176,12 +181,15 @@ describe('notion-sync 病例 Case Scenarios', () => {
     expect(errors).toContain('不是 wards.ts 內的病房代碼');
   });
 
-  it('化驗單位與目錄不符為錯誤；對應不到目錄只是警告', () => {
+  it('化驗單位與目錄不符、名稱與目錄不完全相同均為錯誤（不模糊猜測）', () => {
     const row = caseRow({ '初始｜化驗': 'K+ 3.1 mg/dL\nTroponin 40 ng/L' });
     const plan = planNotionSync(snapshot([row]), REFS);
     expect(errorsOf(plan).join('\n')).toContain('單位「mg/dL」與 Lab 目錄單位「mmol/L」不符');
-    const warnings = plan.issues.filter((i) => i.severity === 'warning').map((i) => i.reason);
-    expect(warnings.join('\n')).toContain('Troponin');
+    expect(errorsOf(plan).join('\n')).toContain(
+      '化驗項目「Troponin」與 Lab 目錄的檢查名稱不完全相同',
+    );
+    const fuzzy = caseRow({ '初始｜化驗': 'Potassi 3.1 mmol/L' });
+    expect(errorsOf(planNotionSync(snapshot([fuzzy]), REFS)).join('\n')).toContain('不會模糊猜測');
   });
 
   it('ACTIVE 病例必須臨床已審核同技術驗證通過', () => {
@@ -211,7 +219,7 @@ describe('notion-sync 5H5T / Code Blue', () => {
       '惡化至心停時間（分鐘）': 45,
       ...vitals('惡化', INITIAL_RANGES),
       '惡化｜症狀及徵象': '氣促加重',
-      '惡化｜關鍵處理（→穩定）': '生理鹽水 500 mL',
+      '惡化｜關鍵處理（→穩定）': `${mention(NS_ID, 'Normal saline')} 500 mL IV STAT`,
     });
     const plan = planNotionSync(snapshot([row]), REFS);
     expect(errorsOf(plan)).toEqual([]);
@@ -388,15 +396,10 @@ describe('notion-sync 輸出', () => {
   });
 });
 
-const NS_ID = '44444444444444444444444444444444';
-const VITALS_ID = '99999999999999999999999999999999';
-const mention = (id: string, label: string): string =>
-  `<mention url="https://app.notion.com/p/${id}">${label}</mention>`;
-
 describe('notion-sync @ 提及（關鍵／選擇性處理）', () => {
   it('rows 模式匯出：提及以頁面 id 精確對應，<br /> 分行，其後文字為劑量同途徑', () => {
     const row = caseRow({
-      '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} 500 mL IV<br />${mention(VITALS_ID, 'Vital signs')}`,
+      '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} 500 mL IV STAT<br />${mention(VITALS_ID, 'Vital signs')}`,
       '初始｜選擇性處理': mention(VITALS_ID, 'Vital signs'),
     });
     const plan = planNotionSync(snapshot([row]), REFS);
@@ -435,18 +438,86 @@ describe('notion-sync @ 提及（關鍵／選擇性處理）', () => {
           REFS,
         ),
       ).join('\n');
-    expect(run('5000 mL IV')).toContain('超出目錄單次劑量範圍');
-    expect(run('500 mg IV')).toContain('劑量單位');
-    expect(run('500 mL PO')).toContain('途徑「PO」不在 Drug 目錄途徑');
-    expect(run('0.5 L IV')).not.toContain('超出');
-    expect(run('500 mL IV infusion')).toBe('');
+    expect(run('5000 mL IV STAT')).toContain('超出目錄輸入範圍');
+    expect(run('5000 mL IV STAT')).toContain('不代表臨床安全');
+    expect(run('500 mg IV STAT')).toContain('劑量單位');
+    expect(run('500 mL PO STAT')).toContain('途徑「PO」不在 Drug 目錄途徑');
+    expect(run('0.5 L IV Q8H')).toBe('');
   });
 
-  it('沒有 @ 提及只是警告，並提示改用 @', () => {
-    const plan = planNotionSync(snapshot([caseRow()]), REFS);
-    const warnings = plan.issues.filter((i) => i.severity === 'warning').map((i) => i.reason);
-    expect(warnings.join('\n')).toContain('未用 @ 提及目錄頁面');
-    expect(plan.cases[0]?.phases.INITIAL.criticalActions[0]?.viaMention).toBe(false);
+  it('IV 與 IV infusion 不互相視為相容：目錄寫 IV，病例寫 IV infusion 為錯誤', () => {
+    const run = (detail: string): string =>
+      errorsOf(
+        planNotionSync(
+          snapshot([
+            caseRow({
+              '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} ${detail}`,
+            }),
+          ]),
+          REFS,
+        ),
+      ).join('\n');
+    expect(run('500 mL IV infusion STAT')).toContain('IV 與 IV infusion 視為不同途徑');
+    expect(run('500 mL IV STAT')).toBe('');
+  });
+
+  it('藥物缺劑量、途徑或頻次、含無法辨識文字均為錯誤，並解析頻次', () => {
+    const run = (detail: string): string =>
+      errorsOf(
+        planNotionSync(
+          snapshot([
+            caseRow({
+              '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} ${detail}`,
+            }),
+          ]),
+          REFS,
+        ),
+      ).join('\n');
+    expect(run('IV STAT')).toContain('未填劑量');
+    expect(run('500 mL STAT')).toContain('未填途徑');
+    expect(run('500 mL IV')).toContain('未填頻次');
+    expect(run('500 mL IV STAT 慢慢滴')).toContain('無法辨識的文字「慢慢滴」');
+    const plan = planNotionSync(
+      snapshot([
+        caseRow({
+          '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} 500 mL IV q8h`,
+        }),
+      ]),
+      REFS,
+    );
+    expect(plan.cases[0]?.phases.INITIAL.criticalActions[0]?.frequency).toBe('Q8H');
+  });
+
+  it('Drug 目錄未填途徑或劑量單位時不能核對，明確報錯而不是放行', () => {
+    const base = snapshot([
+      caseRow({
+        '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Normal saline')} 500 mL IV STAT`,
+      }),
+    ]);
+    const bare: NotionSnapshotBundle = {
+      ...base,
+      drugCatalog: [{ ...(base.drugCatalog[0] ?? {}), 劑量單位: '', 途徑: '[]' }],
+    };
+    expect(errorsOf(planNotionSync(bare, REFS)).join('\n')).toContain('未填劑量單位及途徑');
+  });
+
+  it('提及顯示名稱與目錄現名不一致（改名或錯頁）為錯誤', () => {
+    const row = caseRow({
+      '初始｜關鍵處理（→治療中）': `${mention(NS_ID, 'Old saline name')} 500 mL IV STAT`,
+    });
+    expect(errorsOf(planNotionSync(snapshot([row]), REFS)).join('\n')).toContain(
+      '與目錄現時名稱「Normal saline」不一致',
+    );
+  });
+
+  it('沒有 @ 提及為錯誤，不按名稱猜測對應', () => {
+    const row = caseRow({ '初始｜關鍵處理（→治療中）': 'Normal saline 500 mL IV STAT\n禁食' });
+    const plan = planNotionSync(snapshot([row]), REFS);
+    expect(errorsOf(plan).join('\n')).toContain('不會按名稱猜測對應');
+    const first = plan.cases[0]?.phases.INITIAL.criticalActions[0];
+    expect(first?.viaMention).toBe(false);
+    expect(first?.catalog).toEqual([]);
+    expect(plan.cases[0]?.phases.INITIAL.criticalActions[1]?.catalog).toEqual([]);
   });
 });
 
@@ -595,7 +666,7 @@ describe('notion-sync 飲食及 Action 目錄欄位', () => {
       ).join('\n');
     expect(run('')).toContain('需要填數值及單位');
     expect(run('1.5 L/min')).toContain('需要填數值及單位');
-    expect(run('9 L/day')).toContain('超出目錄範圍');
+    expect(run('9 L/day')).toContain('超出目錄輸入範圍');
     expect(run('1.5 L/day')).toBe('');
   });
 
