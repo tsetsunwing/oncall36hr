@@ -14,6 +14,7 @@ import type { EngineContext } from '../core/module';
 import { rngChance } from '../core/rng';
 import type { GameState } from '../core/state';
 import { logEvent } from '../log/log';
+import { abortInProgressScans } from '../orders/scanAbort';
 import { applyRule } from '../score/scoring';
 import { raiseArrestCall } from '../ward/arrestCall';
 import {
@@ -217,6 +218,7 @@ export function beginArrest(
     patientId,
     reasonCode: options.rearrest ? 'REARREST_STARTED' : 'ARREST_STARTED',
   });
+  next = abortInProgressScans(next, patientId, ctx);
   const interrupted = interruptSpeed(next, ctx.config);
   next = interrupted.state;
   const spoke = narrate(

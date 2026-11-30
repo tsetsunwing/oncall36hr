@@ -17,6 +17,7 @@ import { updateOrderLog } from '../log/log';
 import { modifiersForFlags } from '../case/labs';
 import { scheduleResultReport } from '../results/results';
 import { attachDrain } from './drains';
+import { ORDER_COMPLETE_EVENT_KIND } from './eventKinds';
 import { composeOrderLabel } from './label';
 import { CANCELLABLE_STATUSES, type Order } from './orderTypes';
 import { startHourOf } from '../shift/timeline';
@@ -34,7 +35,7 @@ import {
   cancelPlannedAdministrations,
 } from './medicationAdministration';
 
-export const ORDER_COMPLETE_EVENT_KIND = 'ORDER_COMPLETE';
+export { ORDER_COMPLETE_EVENT_KIND };
 export const FLUID_BAG_END_EVENT_KIND = 'FLUID_BAG_END';
 export const PRN_CHECK_EVENT_KIND = 'PRN_CHECK';
 export const MEDICATION_DOSE_EVENT_KIND = 'MEDICATION_DOSE';

@@ -315,6 +315,7 @@ export const ui = {
       } as Record<string, string>,
       reasons: {
         CANCELLED_BY_PLAYER: '玩家取消',
+        SCAN_ABORTED_ARREST: '病人心臟停頓，掃描中止並召回病人（不會出掃描報告）',
         AWAITING_GATE: '等待藥房／護士確認',
         AWAITING_NURSE: '等待護士確認',
       } as Record<string, string>,
