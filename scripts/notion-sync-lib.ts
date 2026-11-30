@@ -273,7 +273,7 @@ const DB_RADIO = 'Radio｜影像及其他檢查目錄';
 const DB_DRUG = 'Drug｜藥物及輸液目錄';
 const DB_ACTION = 'Action｜處理及護理目錄';
 
-const PHASES: readonly {
+export const PHASES: readonly {
   readonly id: PhaseId;
   readonly prefix: string;
   readonly criticalField: string;
@@ -359,7 +359,7 @@ export function extractRelationIds(value: unknown): string[] {
   return [];
 }
 
-function rowId(row: NotionRow): string {
+export function rowId(row: NotionRow): string {
   return normalizePageId(row.id ?? row.url ?? '');
 }
 
@@ -377,13 +377,13 @@ function rawRich(row: NotionRow, key: string): string {
 }
 
 /** 純文字：提及只留標籤文字。 */
-function str(row: NotionRow, key: string): string {
+export function str(row: NotionRow, key: string): string {
   return rawRich(row, key)
     .replace(MENTION_TAG, (_m, _url, label) => String(label ?? ''))
     .trim();
 }
 
-function num(row: NotionRow, key: string): number | null {
+export function num(row: NotionRow, key: string): number | null {
   const value = row[key];
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string' && value.trim() !== '') {
@@ -393,7 +393,7 @@ function num(row: NotionRow, key: string): number | null {
   return null;
 }
 
-function checkbox(row: NotionRow, key: string): boolean {
+export function checkbox(row: NotionRow, key: string): boolean {
   const value = row[key];
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string')
@@ -401,7 +401,7 @@ function checkbox(row: NotionRow, key: string): boolean {
   return false;
 }
 
-function multiSelect(row: NotionRow, key: string): string[] {
+export function multiSelect(row: NotionRow, key: string): string[] {
   const value = row[key];
   if (Array.isArray(value)) {
     return value
@@ -431,18 +431,18 @@ function multiSelect(row: NotionRow, key: string): string[] {
   return [];
 }
 
-function splitAliases(raw: string): string[] {
+export function splitAliases(raw: string): string[] {
   return raw
     .split(/[|,、;；\n/]/u)
     .map((item) => item.trim())
     .filter((item) => item !== '');
 }
 
-function mapReview(raw: string): 'PENDING_CLINICAL_REVIEW' | 'REVIEWED' {
+export function mapReview(raw: string): 'PENDING_CLINICAL_REVIEW' | 'REVIEWED' {
   return raw.trim() === '臨床已審核' ? 'REVIEWED' : 'PENDING_CLINICAL_REVIEW';
 }
 
-function mapActivation(raw: string): 'INACTIVE' | 'ACTIVE' {
+export function mapActivation(raw: string): 'INACTIVE' | 'ACTIVE' {
   return raw.trim().startsWith('ACTIVE') ? 'ACTIVE' : 'INACTIVE';
 }
 
@@ -454,7 +454,7 @@ function mapRoundCategory(raw: string): 'HISTORY' | 'PATHOLOGY' | 'PHARMACOLOGY'
   return null;
 }
 
-class IssueSink {
+export class IssueSink {
   readonly issues: NotionIssue[] = [];
 
   add(

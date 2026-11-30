@@ -12,9 +12,14 @@ import {
   formatNotionIssue,
   loadGameReferenceData,
   loadSnapshotFromDir,
-  planNotionSync,
   writeConvertedNotionOutputs,
 } from './notion-sync-lib';
+import {
+  loadExistingSignCodes,
+  loadSignSnapshotExtras,
+  planAllWithSigns,
+  writeSignOutputs,
+} from './notion-sync-signs';
 
 function argValue(argv: readonly string[], flag: string): string | undefined {
   const index = argv.indexOf(flag);
@@ -27,7 +32,7 @@ function main(): void {
   const cmd = argv[0];
   if (cmd !== 'validate' && cmd !== 'convert') {
     console.error(
-      '用法：tsx scripts/notion-sync.ts <validate|convert> --snapshot-dir <dir> [--out-dir <dir>] [--dry-run] [--write] [--allow-incomplete]',
+      '用法：tsx scripts/notion-sync.ts <validate|convert> --snapshot-dir <dir> [--out-dir <dir>] [--dry-run] [--write] [--write-signs-table] [--allow-incomplete]',
     );
     process.exit(1);
   }
@@ -45,9 +50,12 @@ function main(): void {
   const allowIncomplete = argv.includes('--allow-incomplete');
   const writeMode = argv.includes('--write') && !argv.includes('--dry-run');
 
-  const snapshot = loadSnapshotFromDir(resolve(snapshotDir));
+  const snapshot = {
+    ...loadSnapshotFromDir(resolve(snapshotDir)),
+    ...loadSignSnapshotExtras(resolve(snapshotDir)),
+  };
   const refs = loadGameReferenceData(resolve(dataDir));
-  const plan = planNotionSync(snapshot, refs);
+  const plan = planAllWithSigns(snapshot, refs, loadExistingSignCodes(resolve(dataDir)));
 
   for (const line of plan.summary) {
     console.log(line);
@@ -70,7 +78,21 @@ function main(): void {
     { outDir: resolve(outDir), backupDir: resolve(backupDir), dryRun: !writeMode },
     console.log,
   );
-  if (!ok && !allowIncomplete) {
+  const signsOk =
+    (snapshot.signCatalog === undefined && snapshot.caseSignSettings === undefined) ||
+    writeSignOutputs(
+      plan.signs,
+      {
+        outDir: resolve(outDir),
+        backupDir: resolve(backupDir),
+        dryRun: !writeMode,
+        gameTablePath: argv.includes('--write-signs-table')
+          ? join(resolve(dataDir), 'signs-symptoms.json')
+          : undefined,
+      },
+      console.log,
+    );
+  if ((!ok || !signsOk) && !allowIncomplete) {
     process.exit(1);
   }
 }

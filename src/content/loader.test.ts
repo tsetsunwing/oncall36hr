@@ -41,6 +41,7 @@ describe('content loader', () => {
     'lab-baselines',
     'lab-effects',
     'treatment-drugs',
+    'signs-symptoms',
     'drug-class-effects',
     'drug-effect-overrides',
     'effect-categories',
