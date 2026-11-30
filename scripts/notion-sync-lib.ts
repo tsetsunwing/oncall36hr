@@ -554,9 +554,18 @@ export function planNotionSync(
       );
     }
 
-    // Wards: prefer 標準病房代碼, cross-check legacy 病房代碼
-    const stdWards = multiSelect(caseRow, '標準病房代碼');
-    const legacyWards = parseList(str(caseRow, '病房代碼'));
+    // Wards: 病房代碼 is a multi-select tag column; older snapshots used
+    // 標準病房代碼 (tags) plus 病房代碼 (plain text), so both layouts are read.
+    const rawWardCell = caseRow['病房代碼'];
+    const wardCellIsTags =
+      Array.isArray(rawWardCell) ||
+      (typeof rawWardCell === 'string' && rawWardCell.trim().startsWith('['));
+    const stdWards = wardCellIsTags
+      ? multiSelect(caseRow, '病房代碼')
+      : multiSelect(caseRow, '標準病房代碼');
+    const legacyWards = parseList(
+      wardCellIsTags ? str(caseRow, '病房代碼（舊文字欄）') : str(caseRow, '病房代碼'),
+    );
     if (stdWards.length > 0 && legacyWards.length > 0) {
       const a = [...stdWards].sort().join('|');
       const b = [...legacyWards].sort().join('|');
@@ -565,20 +574,14 @@ export function planNotionSync(
           'error',
           '病例 Case Scenarios',
           caseRow,
-          '標準病房代碼',
-          `標準病房代碼（${stdWards.join(', ')}）與舊欄病房代碼（${legacyWards.join(', ')}）不一致`,
+          '病房代碼',
+          `病房代碼（${stdWards.join(', ')}）與舊文字欄（${legacyWards.join(', ')}）不一致`,
         );
       }
     }
     const wards = stdWards.length > 0 ? stdWards : legacyWards;
     if (wards.length === 0) {
-      pushCaseIssue(
-        'error',
-        '病例 Case Scenarios',
-        caseRow,
-        '標準病房代碼',
-        '至少須選填一個病房代碼',
-      );
+      pushCaseIssue('error', '病例 Case Scenarios', caseRow, '病房代碼', '至少須選填一個病房代碼');
     } else {
       for (const w of wards) {
         if (!isWardCode(w)) {
@@ -586,7 +589,7 @@ export function planNotionSync(
             'error',
             '病例 Case Scenarios',
             caseRow,
-            '標準病房代碼',
+            '病房代碼',
             `無效病房代碼「${w}」（必須來自 src/content/wards.ts）`,
           );
         }

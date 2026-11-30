@@ -10,6 +10,7 @@ import {
   planNotionSync,
   splitCaseItems,
   writeConvertedNotionOutputs,
+  type NotionRow,
   type NotionSnapshotBundle,
 } from './notion-sync-lib';
 
@@ -598,5 +599,30 @@ describe('Notion 快照驗證與轉換工具', () => {
         (i) => i.pageId === 'orphan-item' && i.field === '項目類型' && i.severity === 'error',
       ),
     ).toBe(true);
+  });
+  it('病房代碼已改為標籤欄：標籤值可被讀取，並與舊文字欄交叉核對、拒絕無效代碼', () => {
+    const base = makeCleanPositiveSnapshotFixture();
+    const withWards = (cells: Record<string, unknown>): NotionSnapshotBundle => ({
+      ...base,
+      cases: base.cases.map((row) => ({
+        ...(Object.fromEntries(
+          Object.entries(row).filter(([key]) => key !== '標準病房代碼'),
+        ) as unknown as NotionRow),
+        ...cells,
+      })),
+    });
+    const wardIssues = (bundle: NotionSnapshotBundle): readonly string[] =>
+      planNotionSync(bundle, REFS)
+        .issues.filter((i) => i.field === '病房代碼' && i.severity === 'error')
+        .map((i) => i.reason);
+
+    expect(wardIssues(withWards({ 病房代碼: ['SRG'] }))).toEqual([]);
+    expect(wardIssues(withWards({ 病房代碼: '["SRG","CRS"]' }))).toEqual([]);
+    expect(wardIssues(withWards({ 病房代碼: ['SRG'], '病房代碼（舊文字欄）': 'SRG' }))).toEqual([]);
+    expect(wardIssues(withWards({ 病房代碼: ['SRG'], '病房代碼（舊文字欄）': 'MED' })).length).toBe(
+      1,
+    );
+    expect(wardIssues(withWards({ 病房代碼: ['NOPE'] })).length).toBe(1);
+    expect(wardIssues(withWards({ 病房代碼: [] })).length).toBe(1);
   });
 });
