@@ -5,6 +5,24 @@ const engine = realEngine();
 const empty = { drugFormularyId: null, dose: null, route: null };
 
 describe('觀察面板本地記錄', () => {
+  it('瞳孔檢查按自己的目錄 id 落單，行動記錄帶結構化 observation', () => {
+    const observation = { parameter: 'pupils', mode: 'once' } as const;
+    const placed = feed(engine, engine.init(params('observe-pupils')), [
+      intentEvent({
+        type: 'PLACE_CATALOG',
+        patientId: 'p1',
+        catalogId: 'obs.pupils',
+        text: '檢查瞳孔',
+        params: { ...empty, summary: '檢查瞳孔', observation },
+      }),
+    ]);
+    const done = advance(engine, placed.state, 60);
+    const order = Object.values(done.state.orders).find((item) => item.catalogId === 'obs.pupils');
+    expect(order?.params.observation).toEqual(observation);
+    expect(order?.status).toBe('DONE');
+    expect(done.state.actionLog.some((entry) => entry.orderId === order?.id)).toBe(true);
+  });
+
   it('全套生命表徵仍然講袖帶血壓同既有提醒', () => {
     const placed = feed(engine, engine.init(params('observe-vitals')), [
       intentEvent({

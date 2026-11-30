@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OBSERVE_PARAMETER_IDS } from '@/engine';
 import {
   buildObserveOrder,
   LOCAL_OBSERVATION_CATALOG_ID,
@@ -33,23 +34,40 @@ describe('觀察面板對應現有醫囑', () => {
     expect(buildObserveOrder('io', 'monitor', 'continuous').catalogId).toBe('monitor.io');
   });
 
+  it('每個觀察參數都有自己的目錄 id 及結構化 observation，單次檢查不帶間距', () => {
+    expect(OBSERVE_PARAMETERS.map((item) => item.id)).toEqual([...OBSERVE_PARAMETER_IDS]);
+    const once = buildObserveOrder('pupils', 'once', 'q15min');
+    expect(once.catalogId).toBe('obs.pupils');
+    expect(once.params.observation).toEqual({ parameter: 'pupils', mode: 'once' });
+    expect(buildObserveOrder('vitals', 'once', 'q15min').params.observation).toEqual({
+      parameter: 'vitals',
+      mode: 'once',
+    });
+    const ids = OBSERVE_PARAMETERS.map(
+      (item) => buildObserveOrder(item.id, 'once', 'q15min').catalogId,
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('引擎沒有的間距寫在標籤，並用本地醫囑，不產生結果數字欄位', () => {
     const order = buildObserveOrder('bp', 'monitor', 'q15min');
     expect(order.local).toBe(true);
-    expect(order.catalogId).toBe(LOCAL_OBSERVATION_CATALOG_ID);
+    expect(order.catalogId).toBe('obs.bp');
     expect(order.text).toBe('血壓 每 15 分鐘');
     expect(order.params).toEqual({
       drugFormularyId: null,
       dose: null,
       route: null,
       summary: '血壓 每 15 分鐘',
+      observation: { parameter: 'bp', mode: 'monitor', interval: 'q15min' },
     });
     expect(buildObserveOrder('gcs', 'once', 'continuous')).toMatchObject({
-      catalogId: LOCAL_OBSERVATION_CATALOG_ID,
+      catalogId: 'obs.gcs',
       text: '檢查GCS',
       local: true,
     });
-    expect(buildObserveOrder('io', 'monitor', 'q15min').catalogId).toBe(
+    expect(buildObserveOrder('io', 'monitor', 'q15min').catalogId).toBe('obs.io');
+    expect(buildObserveOrder('vitals', 'monitor', 'continuous').catalogId).toBe(
       LOCAL_OBSERVATION_CATALOG_ID,
     );
     expect(buildObserveOrder('spo2', 'once', 'continuous').text).toBe('檢查SpO2');

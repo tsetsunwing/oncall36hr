@@ -14,6 +14,7 @@ import { requestAi } from '../core/ai';
 import type { PlayerIntent, Reduction } from '../core/events';
 import type { EngineContext, EngineModule } from '../core/module';
 import type { GameState } from '../core/state';
+import { OBSERVE_PARAMETER_IDS } from '../orders/observeParameters';
 import { handleOrderParseResult, ORDER_PARSE_KIND } from '../orders/orderParse';
 import { placeAndAck } from '../orders/placement';
 import {
@@ -89,6 +90,14 @@ const placedParamsSchema = z
     summary: z.string().min(1).optional(),
     site: z.string().min(1).max(80).optional(),
     oxygen: oxygenOrderMetaSchema.optional(),
+    observation: z
+      .object({
+        parameter: z.enum(OBSERVE_PARAMETER_IDS),
+        mode: z.enum(['once', 'monitor']),
+        interval: z.enum(['q15min', 'continuous']).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -179,6 +188,7 @@ function placeCatalog(
     ...(params.volumeMl ? { volumeMl: params.volumeMl } : {}),
     ...(params.infuseOverMinutes ? { infuseOverMinutes: params.infuseOverMinutes } : {}),
     ...(params.oxygen ? { oxygen: params.oxygen } : {}),
+    ...(params.observation ? { observation: params.observation } : {}),
     ...(drainSite
       ? { site: drainSite, summary: params.summary ?? `Surgical drain ${drainSite}` }
       : params.summary

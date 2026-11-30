@@ -245,9 +245,12 @@ describe('治療同觀察選單', () => {
     await user.click(screen.getByTestId('observe-confirm'));
     expect(calls.placeOrder).toHaveBeenLastCalledWith(
       'p1',
-      'obs.record',
+      'obs.bp',
       '血壓 每 15 分鐘',
-      expect.objectContaining({ summary: '血壓 每 15 分鐘' }),
+      expect.objectContaining({
+        summary: '血壓 每 15 分鐘',
+        observation: { parameter: 'bp', mode: 'monitor', interval: 'q15min' },
+      }),
     );
     expect(calls.submitChat).not.toHaveBeenCalled();
   });
