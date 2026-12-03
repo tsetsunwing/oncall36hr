@@ -47,6 +47,14 @@
   background: var(--ui-surface);
 }
 
+.bz-results.bz-card.ui-prim-card {
+  overflow: hidden;
+}
+
+.bz-results .ui-prim-card__header {
+  flex-shrink: 0;
+}
+
 .bz-card .ui-prim-card__header .ui-prim-list-row__trail {
   position: absolute;
   top: var(--ui-gap-row);
@@ -218,6 +226,15 @@
   flex-direction: column;
   gap: var(--ui-gap-row);
   min-height: 0;
+}
+
+.bz-results-list {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.bz-log {
+  flex-shrink: 0;
 }
 
 .bz-section {

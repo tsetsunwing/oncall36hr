@@ -42,7 +42,7 @@ export function CardiacMonitor({
   const abpDia = useGentle(64, 2);
 
   return (
-    <Card variant="floating" className="bz-monitor" data-testid="cardiac-monitor">
+    <Card variant="floating" className="bz-monitor bz-mon" data-testid="cardiac-monitor">
       <div className="bz-monitor-grid">
         <div className="bz-waves">
           <header>

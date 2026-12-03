@@ -112,6 +112,12 @@ describe('UiPreviewPage', () => {
     await user.type(screen.getByTestId('phone-search'), 'Lam');
     expect(screen.getByText('Dr Lam')).toBeInTheDocument();
     expect(screen.queryByText('Dr Chan')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '專科會診' }));
+    expect(screen.getByText('內科 Medicine')).toBeInTheDocument();
+    expect(screen.getByText('ICU')).toBeInTheDocument();
+    expect(screen.queryByText('沒有符合的聯絡人')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: '上級／下級' }));
+    await user.type(screen.getByTestId('phone-search'), 'Lam');
     await user.click(screen.getByTestId('phone-contact-lam'));
     await user.type(screen.getByTestId('phone-composer'), '而家得唔得？');
     await user.click(screen.getByRole('button', { name: '傳送' }));

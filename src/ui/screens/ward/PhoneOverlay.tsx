@@ -73,6 +73,7 @@ export function PhoneOverlay({ onClose }: { onClose: () => void }) {
             onChange={(id) => {
               setTab(id === 'specialty' ? 'specialty' : 'ward');
               setActiveId(null);
+              setQuery('');
             }}
             options={[
               { id: 'ward', label: '上級／下級' },

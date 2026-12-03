@@ -68,6 +68,32 @@ test.describe('Ward floor and bed zoom preview', () => {
     expect(mar && chat && !overlaps(mar, chat)).toBeTruthy();
     expect(results && dock && results.y + results.height <= dock.y + 1).toBeTruthy();
 
+    const layout = await page.evaluate(() => {
+      const log = document.querySelector('[data-testid="action-log"]');
+      const list = document.querySelector('.bz-results-list');
+      const monitor = document.querySelector('[data-testid="cardiac-monitor"]');
+      if (
+        !(log instanceof HTMLElement) ||
+        !(list instanceof HTMLElement) ||
+        !(monitor instanceof HTMLElement)
+      ) {
+        return { overflow: 999, gridArea: '' };
+      }
+      const logBox = log.getBoundingClientRect();
+      const listBox = list.getBoundingClientRect();
+      let overflow = Math.max(0, listBox.bottom - logBox.top);
+      for (const node of list.querySelectorAll('[data-testid^="result-"]')) {
+        const row = node.getBoundingClientRect();
+        const top = Math.max(row.top, listBox.top);
+        const bottom = Math.min(row.bottom, listBox.bottom);
+        if (bottom > top && bottom > logBox.top + 1)
+          overflow = Math.max(overflow, bottom - logBox.top);
+      }
+      return { overflow, gridArea: getComputedStyle(monitor).gridArea };
+    });
+    expect(layout.overflow).toBeLessThanOrEqual(1);
+    expect(layout.gridArea).toContain('mon');
+
     const dockButtons = await boxes(page, '[data-testid="clinical-dock"] .bz-dock-btn');
     const dockHeights = dockButtons.map((box) => box.height);
     expect(Math.max(...dockHeights) - Math.min(...dockHeights)).toBeLessThanOrEqual(1);
@@ -125,6 +151,12 @@ test.describe('Ward floor and bed zoom preview', () => {
     await page.getByTestId('phone-search').fill('Chan');
     await expect(page.getByTestId('phone-contact-chan')).toBeVisible();
     await expect(page.getByTestId('phone-contact-lam')).toHaveCount(0);
+    await page.getByRole('tab', { name: '專科會診' }).click();
+    await expect(page.getByTestId('phone-contact-med')).toBeVisible();
+    await expect(page.getByTestId('phone-contact-icu')).toBeVisible();
+    await expect(page.getByText('沒有符合的聯絡人')).toHaveCount(0);
+    await page.getByRole('tab', { name: '上級／下級' }).click();
+    await page.getByTestId('phone-search').fill('Chan');
     await page.getByTestId('phone-contact-chan').click();
     await page.getByTestId('phone-composer').fill('收到，我跟進。');
     await page.getByTestId('phone-thread').getByRole('button', { name: '傳送' }).click();

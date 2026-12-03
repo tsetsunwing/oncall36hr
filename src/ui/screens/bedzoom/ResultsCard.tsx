@@ -46,7 +46,8 @@ export function ResultsCard({ rows, log }: { rows: ResultRow[]; log: LogEntry[] 
         </div>
       }
     >
-      <div className="bz-results-list">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 可捲動結果清單要俾鍵盤聚焦 */}
+      <div className="bz-results-list" tabIndex={0} aria-label="結果清單">
         {visible.length === 0 ? <EmptyState title="沒有符合的結果" /> : null}
         {visible.map((row) =>
           row.kind === 'group' ? (
