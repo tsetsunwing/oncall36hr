@@ -1,32 +1,8 @@
-import { useState } from 'react';
-import { Card, Tabs } from '@/ui/primitives';
-import {
-  previewAsset,
-  type MarRow,
-  type MockPatient,
-  type ResultRow,
-} from '@/ui/mock/clinicalMock';
+import { Card } from '@/ui/primitives';
+import type { MockPatient, ResultRow } from '@/ui/mock/clinicalMock';
 
-const TABS = [
-  { id: 'bg', label: '背景' },
-  { id: 'complaint', label: '入院原因' },
-  { id: 'pmh', label: 'PMH' },
-  { id: 'allergy', label: '過敏' },
-  { id: 'mar', label: 'MAR' },
-  { id: 'results', label: '結果' },
-  { id: 'dx', label: '診斷' },
-];
-
-export function ChartCard({
-  patient,
-  mar,
-  results,
-}: {
-  patient: MockPatient;
-  mar: MarRow[];
-  results: ResultRow[];
-}) {
-  const [tab, setTab] = useState('bg');
+export function ChartCard({ patient, results }: { patient: MockPatient; results: ResultRow[] }) {
+  const latest = results[0]?.title ?? '未有結果';
   return (
     <Card
       variant="floating"
@@ -35,41 +11,23 @@ export function ChartCard({
       collapsible
       data-testid="chart-card"
     >
-      <Tabs aria-label="病歷分頁" options={TABS} value={tab} onChange={setTab} />
-      <div className="bz-chart-body" role="tabpanel">
-        {tab === 'bg' ? (
-          <>
-            <img
-              className="bz-portrait"
-              src={previewAsset(patient.art)}
-              alt={`${patient.name} 床邊`}
-            />
-            <p>
-              {patient.bedId} · {patient.name} · {patient.sex} · {patient.age} 歲
-            </p>
-          </>
-        ) : null}
-        {tab === 'complaint' ? <p>{patient.complaint}</p> : null}
-        {tab === 'pmh' ? <p>{patient.pmh}</p> : null}
-        {tab === 'allergy' ? <p>{patient.allergies}</p> : null}
-        {tab === 'mar' ? (
-          <ul>
-            {mar.map((row) => (
-              <li key={row.id}>
-                {row.drug} · {row.doseLine}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {tab === 'results' ? (
-          <ul>
-            {results.map((row) => (
-              <li key={row.id}>{row.title}</li>
-            ))}
-          </ul>
-        ) : null}
-        {tab === 'dx' ? <p>{patient.diagnosis}</p> : null}
-      </div>
+      <dl className="bz-fields">
+        <Field label="背景" value={`${patient.name} · ${String(patient.age)} · ${patient.sex}`} />
+        <Field label="入院原因" value={patient.complaint} />
+        <Field label="既往病史 PMH" value={patient.pmh} />
+        <Field label="過敏" value={patient.allergies} />
+        <Field label="最近化驗與影像" value={latest} />
+        <Field label="目前診斷" value={patient.diagnosis} />
+      </dl>
     </Card>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bz-field">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }

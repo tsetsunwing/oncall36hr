@@ -1,7 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { applySelfCare, INITIAL_NEEDS, marVisible, mewsTone } from '@/ui/mock/clinicalMock';
+import {
+  applySelfCare,
+  INITIAL_NEEDS,
+  marVisible,
+  mewsFor,
+  mewsTone,
+} from '@/ui/mock/clinicalMock';
 import { UiPreviewPage } from './UiPreviewPage';
 
 describe('clinical mock helpers', () => {
@@ -9,6 +15,7 @@ describe('clinical mock helpers', () => {
     expect(mewsTone(1)).toBe('mews-low');
     expect(mewsTone(3)).toBe('mews-mid');
     expect(mewsTone(6)).toBe('mews-high');
+    expect(mewsFor('A5')).toBe(6);
     expect(applySelfCare(INITIAL_NEEDS, 'water').hunger).toBeLessThan(INITIAL_NEEDS.hunger);
     expect(applySelfCare(INITIAL_NEEDS, 'toilet').bladder).toBe(0);
     expect(applySelfCare(INITIAL_NEEDS, 'nap').energy).toBeGreaterThan(INITIAL_NEEDS.energy);
@@ -47,6 +54,9 @@ describe('UiPreviewPage', () => {
     const user = userEvent.setup();
     render(<UiPreviewPage />);
 
+    expect(screen.getByTestId('shift-toggle')).toHaveTextContent('日班');
+    expect(screen.queryByTestId('shift-day')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('shift-night')).not.toBeInTheDocument();
     expect(screen.getAllByTestId(/^bed-A/)).toHaveLength(14);
     await user.click(screen.getByTestId('zone-b'));
     expect(screen.getAllByTestId(/^bed-B/)).toHaveLength(5);
