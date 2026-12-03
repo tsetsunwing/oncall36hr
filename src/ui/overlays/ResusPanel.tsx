@@ -45,7 +45,7 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
             options={RHYTHMS}
             value={rhythm}
             onChange={(v) => {
-              const next = Array.isArray(v) ? v[0] ?? rhythm : v;
+              const next = Array.isArray(v) ? (v[0] ?? rhythm) : v;
               setRhythm(next);
               onFeedback?.(`心律：${next}`);
             }}
@@ -109,7 +109,7 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
           multi
           options={AIRWAY}
           value={airway}
-            onChange={(v) => setAirway(Array.isArray(v) ? v : [typeof v === 'string' ? v : ''])}
+          onChange={(v) => setAirway(Array.isArray(v) ? v : [typeof v === 'string' ? v : ''])}
         />
       </Card>
       <div className="outer-resus__row">
