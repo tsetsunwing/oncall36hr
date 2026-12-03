@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ui } from '@/i18n';
 import { SETTINGS_STORAGE_KEY } from '@/storage';
 import { App } from './App';
+import { parseRoute } from './router';
 
 beforeEach(() => {
   window.location.hash = '#/';
@@ -36,6 +37,12 @@ describe('App (M0 gate)', () => {
     await user.click(screen.getByRole('link', { name: ui.nav.start }));
     await user.click(await screen.findByRole('button', { name: ui.start.startButton }));
     expect(await screen.findByTestId('game-screen')).toBeInTheDocument();
+  });
+
+  it('parses the layout preview route', () => {
+    expect(parseRoute('#/ui-preview')).toBe('ui-preview');
+    expect(parseRoute('#/ui-preview?bed=A5')).toBe('ui-preview');
+    expect(parseRoute('#/ui-preview-outer')).toBe('ui-preview-outer');
   });
 
   it('starts directly when a key was already stored', () => {

@@ -6,6 +6,7 @@ import { loadSettings, saveSettings, type SaveSlotView, type Settings } from '@/
 import { CreatorPage, Layout, SettingsPage, StartPage } from '@/ui';
 import { UiKitPage } from '@/ui/pages/UiKitPage';
 import { UiPreviewOuterPage } from '@/ui/pages/UiPreviewOuterPage';
+import { UiPreviewPage } from '@/ui/screens/UiPreviewPage';
 import { PlayFrame } from '@/ui/frame/PlayFrame';
 import { selectStartGate } from '@/view';
 import { GameScreen } from './GameScreen';
@@ -79,6 +80,10 @@ export function App() {
         <UiKitPage />
       </Layout>
     );
+  }
+
+  if (route === 'ui-preview') {
+    return <UiPreviewPage />;
   }
 
   if (route === 'ui-preview-outer') {
