@@ -70,6 +70,7 @@ export interface MarRow {
   drug: string;
   doseLine: string;
   vetted?: boolean;
+  aside?: string;
   right: MarRight;
 }
 
@@ -276,9 +277,9 @@ export function patientFor(bedId: string): MockPatient {
     age: row.age,
     sex: row.sex,
     complaint: row.complaint,
-    pmh: row.id === 'A5' ? 'COPD、高血壓、2 型糖尿病' : '高血壓',
-    allergies: row.id === 'A5' ? 'NKDA' : row.id === 'B3' ? '青黴素' : 'NKDA',
-    diagnosis: row.id === 'A5' ? '急性 COPD 惡化，待排除肺炎' : '未確立',
+    pmh: row.id === 'A5' ? '未記錄 Not recorded' : '高血壓',
+    allergies: row.id === 'A5' ? '未記錄 Not recorded' : row.id === 'B3' ? '青黴素' : 'NKDA',
+    diagnosis: row.id === 'A5' ? '未記錄 Not recorded' : '未確立',
     art: `bedzoom-${String((Math.max(index, 0) % 8) + 1)}.jpg`,
   };
 }
@@ -312,7 +313,7 @@ export const INITIAL_MAR: MarRow[] = [
     drug: '2D1S (D→S→D)',
     doseLine: '500 mL · 62.5 mL/hr',
     vetted: true,
-    right: { kind: 'bags', schedule: '2D1S', states: ['done', 'infusing', 'pending'] },
+    right: { kind: 'bags', schedule: '2D1S', states: ['infusing', 'pending', 'pending'] },
   },
   {
     id: 'mar-3d2s',
@@ -325,7 +326,7 @@ export const INITIAL_MAR: MarRow[] = [
     right: {
       kind: 'bags',
       schedule: '3D2S',
-      states: ['done', 'done', 'infusing', 'pending', 'pending'],
+      states: ['done', 'infusing', 'pending', 'pending', 'pending'],
     },
   },
   {
@@ -342,6 +343,8 @@ export const INITIAL_MAR: MarRow[] = [
         { label: '20:00', state: 'given' },
         { label: '08:00', state: 'next' },
         { label: '20:00', state: 'up' },
+        { label: '明 08:00', state: 'up' },
+        { label: '明 20:00', state: 'up' },
       ],
     },
   },
@@ -356,8 +359,10 @@ export const INITIAL_MAR: MarRow[] = [
     right: {
       kind: 'reg',
       ticks: [
-        { label: '昨 08:00', state: 'given' },
+        { label: '06:00', state: 'given' },
         { label: '08:00', state: 'next' },
+        { label: '16:00', state: 'up' },
+        { label: '昨 08:00', state: 'given' },
         { label: '明 16:00', state: 'up' },
       ],
     },
@@ -375,6 +380,7 @@ export const INITIAL_MAR: MarRow[] = [
       ticks: [
         { label: '昨 08:00', state: 'given' },
         { label: '08:00', state: 'next' },
+        { label: '明 08:00', state: 'up' },
       ],
     },
   },
@@ -384,7 +390,8 @@ export const INITIAL_MAR: MarRow[] = [
     startDate: '14/Nov',
     route: 'IV',
     drug: 'Morphine',
-    doseLine: '2–4 mg q4h · 殘痛 6/10',
+    doseLine: '2–4 mg q4h',
+    aside: '疼痛 6/10',
     vetted: true,
     right: { kind: 'prn', last: '22:42', next: '02:40', note: '可以給 Can give' },
   },
@@ -505,8 +512,8 @@ export const INITIAL_LOG: LogEntry[] = [
 ];
 
 export const INITIAL_CHAT: ChatLine[] = [
-  { id: 'c1', who: 'you', text: 'A5 而家點呀？' },
-  { id: 'c2', who: 'nurse', text: '仲有啲喘，SpO2 大概 94，我已經開大氧氣。' },
+  { id: 'c1', who: 'you', text: 'A5 床而家點？' },
+  { id: 'c2', who: 'nurse', text: '仲有啲喘，SpO2 大約 94，我已經加大氧氣。' },
 ];
 
 export const MAR_FILTERS: { value: MarFilter; label: string }[] = [

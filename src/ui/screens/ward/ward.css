@@ -116,7 +116,12 @@
 
 .wp-clock {
   flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  height: var(--ui-hud-btn-h);
   min-width: calc(var(--ui-need-w) / 2);
+  padding-block: 0;
+  gap: 0;
 }
 
 .wp-clock strong {
@@ -133,10 +138,28 @@
 }
 
 .wp-need {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ui-chip-pad-x);
   width: auto;
+  height: var(--ui-hud-btn-h);
+  min-height: var(--ui-hud-btn-h);
+  max-height: var(--ui-hud-btn-h);
   min-width: 0;
-  flex: 0 1 calc(var(--ui-need-w) / 2);
   max-width: var(--ui-need-w);
+  flex: 1 1 var(--ui-need-w);
+  padding-block: 0;
+  padding-inline: var(--ui-gap-row);
+}
+
+.wp-need span {
+  white-space: nowrap;
+}
+
+.wp-need .ui-prim-progress {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: var(--ui-gap-row);
 }
 
 .wp-hud .wp-hud-phone.ui-prim-icon-btn {

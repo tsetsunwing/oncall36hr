@@ -88,7 +88,7 @@ export function BedZoom({
         </div>
         <div className="bz-slot bz-slot--chat" style={slot(24, 710, 1344, 280)}>
           <div className="bz-chat" data-testid="chat-history" aria-live="polite">
-            <div className="bz-chat-title">對話紀錄</div>
+            <div className="bz-chat-title">Chat History</div>
             {lines.map((line) => (
               <div
                 key={line.id}
@@ -97,7 +97,9 @@ export function BedZoom({
                 }
                 data-testid="chat-line"
               >
-                <span className="bz-chat-who">{line.who === 'nurse' ? '護士' : '你'}</span>
+                <span className="bz-chat-who">
+                  {line.who === 'nurse' ? '張護士 Nurse' : '你 You'}
+                </span>
                 <span>{line.text}</span>
               </div>
             ))}

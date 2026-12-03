@@ -51,7 +51,8 @@ export function MarCard({ rows = INITIAL_MAR }: { rows?: MarRow[] }) {
           if (typeof next === 'string') setFilter(next as MarFilter);
         }}
       />
-      <div className="bz-mar-list">
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 可捲動醫囑清單要俾鍵盤聚焦 */}
+      <div className="bz-mar-list" tabIndex={0} aria-label="藥物醫囑">
         {visible.length === 0 ? <EmptyState title="沒有符合的醫囑" /> : null}
         {sections.map((section) => (
           <section key={section}>
@@ -65,9 +66,14 @@ export function MarCard({ rows = INITIAL_MAR }: { rows?: MarRow[] }) {
                   className="bz-mar-row"
                   data-testid={`mar-row-${row.id}`}
                   data-section={row.section}
-                  leading={<RouteMark route={row.route} vetted={row.vetted === true} />}
+                  leading={
+                    <span className="bz-mar-lead">
+                      <span className="bz-mar-date">{row.startDate}</span>
+                      <RouteMark route={row.route} vetted={row.vetted === true} />
+                    </span>
+                  }
                   primary={row.drug}
-                  secondary={`${row.startDate} · ${row.doseLine}`}
+                  secondary={row.aside ? `${row.doseLine}\n${row.aside}` : row.doseLine}
                   trailing={<MarTrail right={row.right} />}
                 />
               ))}

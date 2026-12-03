@@ -22,7 +22,10 @@ export function previewPatient(patient: MockPatient): PatientView {
     sex: patient.sex === '女' ? 'F' : 'M',
     code: 'FULL',
     complaint,
-    allergies: patient.allergies === 'NKDA' ? [] : [patient.allergies],
+    allergies:
+      patient.allergies === 'NKDA' || patient.allergies.startsWith('未記錄')
+        ? []
+        : [patient.allergies],
     pain: null,
     agitation: null,
     nausea: null,
