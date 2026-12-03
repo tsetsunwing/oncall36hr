@@ -56,15 +56,14 @@ export function SetupScreen({
                 value={draft[field.key]}
                 options={field.options}
                 onChange={(value) => onDraftChange({ ...draft, [field.key]: value })}
-                compact
               />
             </div>
           ))}
         </Card>
-        <div
+        <img
           className="outer-setup__hero"
-          role="img"
-          aria-label="Isometric hospital illustration"
+          src={`${import.meta.env.BASE_URL}demo/layout-g/isometric-hospital.png`}
+          alt="Isometric hospital illustration"
           data-testid="outer-setup-hero"
         />
       </div>

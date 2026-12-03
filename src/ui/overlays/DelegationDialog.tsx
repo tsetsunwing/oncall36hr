@@ -57,18 +57,13 @@ export function DelegationDialog({ open, onClose, onConfirm }: DelegationDialogP
           onChange={(v) => setAssignee(String(v))}
         />
         <p className="outer-round__section-label">任務／檢查 Task</p>
-        <ChipGroup
-          aria-label="常見任務"
-          options={visibleTasks}
-          value={task}
-          onChange={(v) => setTask(String(v))}
-        />
         <ChipOverflowSelect
           aria-label="更多任務"
           visible={visibleTasks}
           overflowOptions={overflowTasks}
           value={task}
           onChange={setTask}
+          overflowPlaceholder="更多項目 ▾"
         />
         <p className="outer-round__section-label">緊急程度 Urgency</p>
         <ChipGroup

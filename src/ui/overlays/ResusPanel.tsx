@@ -11,7 +11,7 @@ const RHYTHMS = [
 const AIRWAY = [
   { value: 'o2', label: '高流量 O₂' },
   { value: 'ett', label: '考慮 ETT' },
-  { value: 'bvm', label: 'BVM 通气' },
+  { value: 'bvm', label: 'BVM 通氣' },
 ];
 
 export interface ResusPanelProps {
@@ -25,14 +25,17 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
   const [joules, setJoules] = useState(200);
   const [airway, setAirway] = useState<string[]>(['o2']);
   const [rosc, setRosc] = useState(false);
+  const [terminated, setTerminated] = useState(false);
+
+  const cprActive = !rosc && !terminated;
 
   useEffect(() => {
-    if (rosc) return;
+    if (!cprActive) return;
     const timer = window.setInterval(() => {
       setCycleSec((s) => (s > 0 ? s - 1 : 120));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [rosc]);
+  }, [cprActive]);
 
   return (
     <section className="outer-overlay-panel" data-testid="outer-resus-panel">
@@ -60,6 +63,7 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
           <Button
             variant="secondary"
             size="sm"
+            disabled={!cprActive}
             onClick={() => setCompressions((c) => c + 1)}
             data-testid="outer-resus-compression"
           >
@@ -78,6 +82,7 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
           />
           <Button
             variant="danger"
+            disabled={!cprActive}
             onClick={() => onFeedback?.(`Shock ${joules} J delivered (mock)`)}
             data-testid="outer-resus-shock"
           >
@@ -115,6 +120,7 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
       <div className="outer-resus__row">
         <Button
           variant="primary"
+          disabled={!cprActive}
           onClick={() => {
             setRosc(true);
             onFeedback?.('ROSC 已記錄');
@@ -122,11 +128,24 @@ export function ResusPanel({ onFeedback }: ResusPanelProps) {
         >
           ROSC
         </Button>
-        <Button variant="danger" onClick={() => onFeedback?.('已終止復甦')}>
+        <Button
+          variant="danger"
+          disabled={terminated || rosc}
+          data-testid="outer-resus-terminate"
+          onClick={() => {
+            setTerminated(true);
+            onFeedback?.('已終止復甦');
+          }}
+        >
           Terminate
         </Button>
       </div>
       {rosc ? <Banner tone="info">已達 ROSC · 轉 ICU 監察（mock）</Banner> : null}
+      {terminated ? (
+        <Banner tone="warn" data-testid="outer-resus-terminated">
+          復甦已終止 · CPR 計時已停止
+        </Banner>
+      ) : null}
     </section>
   );
 }

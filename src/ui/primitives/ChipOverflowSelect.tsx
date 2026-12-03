@@ -8,6 +8,8 @@ export interface ChipOverflowSelectProps {
   value: string;
   onChange: (value: string) => void;
   overflowLabel?: string;
+  /** Shown in overflow select when a visible chip is selected */
+  overflowPlaceholder?: string;
   'aria-label': string;
 }
 
@@ -18,6 +20,7 @@ export function ChipOverflowSelect({
   value,
   onChange,
   overflowLabel = '更多選項',
+  overflowPlaceholder = '更多項目 ▾',
   'aria-label': ariaLabel,
 }: ChipOverflowSelectProps) {
   const inVisible = visible.some((v) => v.value === value);
@@ -39,7 +42,7 @@ export function ChipOverflowSelect({
       <Select
         compact
         value={overflowValue}
-        placeholder=""
+        placeholder={overflowPlaceholder}
         aria-label={overflowLabel}
         options={overflowOptions}
         onChange={(next) => {

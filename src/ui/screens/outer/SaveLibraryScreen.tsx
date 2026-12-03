@@ -119,7 +119,8 @@ export function SaveLibraryScreen({ onBack, onFeedback }: SaveLibraryScreenProps
                   <Badge variant={{ kind: 'tone', tone: 'neutral' }}>空</Badge>
                 )
               }
-              aria-current={selectedId === slot.id}
+              aria-current={selectedId === slot.id ? 'true' : undefined}
+              data-selected={selectedId === slot.id ? 'true' : undefined}
               onActivate={() => {
                 setSelectedId(slot.id);
                 onFeedback?.(`已選 ${slot.label}`);

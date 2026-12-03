@@ -28,10 +28,8 @@ export function SafetyGateModal({
         {
           label: '堅持下單',
           variant: 'danger',
-          onClick: () => {
-            if (!canProceed) return;
-            onProceed(justification.trim());
-          },
+          disabled: !canProceed,
+          onClick: () => onProceed(justification.trim()),
         },
       ]}
     >
