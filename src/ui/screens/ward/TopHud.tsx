@@ -85,6 +85,7 @@ export function TopHud({
             </Button>
           </>
         ) : null}
+        {bedId ? <span className="wp-speed-label">時間流速 Time Speed</span> : null}
         {SPEEDS.map((item) => (
           <Button
             key={item}

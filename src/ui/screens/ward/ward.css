@@ -72,6 +72,14 @@
   pointer-events: none;
 }
 
+.wp-speed-label {
+  flex: 0 0 auto;
+  color: var(--ui-muted-hud);
+  font-size: var(--ui-fs-label);
+  font-weight: var(--ui-fw-medium);
+  white-space: nowrap;
+}
+
 .wp-chip,
 .wp-hud .ui-prim-btn--hud,
 .wp-hud .wp-hud-phone.ui-prim-icon-btn {

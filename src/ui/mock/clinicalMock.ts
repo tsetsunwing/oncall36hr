@@ -359,10 +359,11 @@ export const INITIAL_MAR: MarRow[] = [
     right: {
       kind: 'reg',
       ticks: [
-        { label: '06:00', state: 'given' },
+        { label: '00:00', state: 'given' },
         { label: '08:00', state: 'next' },
         { label: '16:00', state: 'up' },
-        { label: '昨 08:00', state: 'given' },
+        { label: '明 00:00', state: 'up' },
+        { label: '× 明 08:00', state: 'cancelled' },
         { label: '明 16:00', state: 'up' },
       ],
     },
@@ -393,7 +394,7 @@ export const INITIAL_MAR: MarRow[] = [
     doseLine: '2–4 mg q4h',
     aside: '疼痛 6/10',
     vetted: true,
-    right: { kind: 'prn', last: '22:42', next: '02:40', note: '可以給 Can give' },
+    right: { kind: 'prn', last: '22:40', next: '02:40', note: '可以給 Can give' },
   },
   {
     id: 'mar-amlod',

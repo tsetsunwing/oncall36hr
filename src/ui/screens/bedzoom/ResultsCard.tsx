@@ -87,11 +87,26 @@ export function ResultsCard({ rows, log }: { rows: ResultRow[]; log: LogEntry[] 
   );
 }
 
+function kindClass(id: string): string {
+  if (id === 'cbc') return 'bz-kind--haem';
+  if (id === 'abg') return 'bz-kind--biochem';
+  if (id === 'cxr') return 'bz-kind--xray';
+  return 'bz-kind--poct';
+}
+
+function chipLabel(chip: { label: string; value: string; flag: 'H' | 'L' | 'N' }): string {
+  const mark = chip.flag === 'N' ? '' : ` ${chip.flag}`;
+  return `${chip.label ? `${chip.label} ` : ''}${chip.value}${mark}`;
+}
+
 function GroupRow({ row }: { row: Extract<ResultRow, { kind: 'group' }> }) {
   return (
     <div data-testid={`result-${row.id}`}>
       <div className="bz-section">
-        <Badge variant={{ kind: 'tone', tone: 'danger' }}>{row.badge}</Badge> {row.title}
+        <Badge variant={{ kind: 'tone', tone: 'neutral' }} className={kindClass(row.id)}>
+          {row.badge}
+        </Badge>{' '}
+        {row.title}
       </div>
       {row.items.map((item) => (
         <ValueLine key={item.id} item={item} />
@@ -105,7 +120,7 @@ function SingleRow({ row }: { row: Extract<ResultRow, { kind: 'single' }> }) {
     <div data-testid={`result-${row.id}`}>
       <div className="bz-result-item">
         <div>
-          <Badge variant={{ kind: 'tone', tone: row.filter === 'radiology' ? 'warn' : 'info' }}>
+          <Badge variant={{ kind: 'tone', tone: 'neutral' }} className={kindClass(row.id)}>
             {row.badge}
           </Badge>{' '}
           <strong>{row.title}</strong>
@@ -123,8 +138,7 @@ function SingleRow({ row }: { row: Extract<ResultRow, { kind: 'single' }> }) {
                   : { kind: 'result-flag', flag: chip.flag }
               }
             >
-              {chip.label ? `${chip.label} ` : ''}
-              {chip.value}
+              {chipLabel(chip)}
             </Badge>
           ))}
         </div>
@@ -148,7 +162,7 @@ function ValueLine({ item }: { item: ResultItem }) {
                 : { kind: 'result-flag', flag: chip.flag }
             }
           >
-            {chip.value}
+            {chipLabel(chip)}
           </Badge>
         ))}
       </span>
