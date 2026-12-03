@@ -59,7 +59,7 @@ export type MarRight =
   | { kind: 'inf'; progress: number }
   | { kind: 'bags'; schedule: string; states: BagState[] }
   | { kind: 'reg'; ticks: MarTick[] }
-  | { kind: 'prn'; last: string; next: string }
+  | { kind: 'prn'; last: string; next: string; note?: string }
   | { kind: 'given'; time: string };
 
 export interface MarRow {
@@ -113,6 +113,7 @@ export interface LogEntry {
   time: string;
   summary: string;
   status: string;
+  detail?: string;
 }
 
 export interface ChatLine {
@@ -207,15 +208,15 @@ export const ZONE_B_BEDS: BedHotspot[] = [
 ];
 
 export const ZONE_A_LANDMARKS: LandmarkPin[] = [
-  { id: 'pantry', label: '茶水間', x: 79.8, y: 21.7 },
-  { id: 'rest', label: '休息室', x: 82.9, y: 42.9 },
-  { id: 'wc', label: '洗手間', x: 85, y: 64.8 },
+  { id: 'pantry', label: '茶水間 Pantry', x: 79.8, y: 21.7 },
+  { id: 'rest', label: '休息室 Rest', x: 82.9, y: 42.9 },
+  { id: 'wc', label: '洗手間 WC', x: 85, y: 64.8 },
 ];
 
 export const ZONE_B_LANDMARKS: LandmarkPin[] = [
-  { id: 'pantry', label: '茶水間', x: 75.1, y: 30 },
-  { id: 'rest', label: '休息室', x: 79.2, y: 50.5 },
-  { id: 'wc', label: '洗手間', x: 73.2, y: 68.7 },
+  { id: 'pantry', label: '茶水間 Pantry', x: 75.1, y: 30 },
+  { id: 'rest', label: '休息室 Rest', x: 79.2, y: 50.5 },
+  { id: 'wc', label: '洗手間 WC', x: 73.2, y: 68.7 },
 ];
 
 export function bedsFor(zone: ZoneId): BedHotspot[] {
@@ -288,7 +289,7 @@ export const INITIAL_MAR: MarRow[] = [
     section: 'due',
     startDate: '14/Nov',
     route: 'PO',
-    drug: 'Paracetamol',
+    drug: 'Paracetamol tablet',
     doseLine: '1 g STAT',
     vetted: true,
     right: { kind: 'due', time: '01:45' },
@@ -308,8 +309,8 @@ export const INITIAL_MAR: MarRow[] = [
     section: 'inf',
     startDate: '14/Nov',
     route: 'IVF',
-    drug: 'D5 / NS Cycle',
-    doseLine: '2D1S',
+    drug: '2D1S (D→S→D)',
+    doseLine: '500 mL · 62.5 mL/hr',
     vetted: true,
     right: { kind: 'bags', schedule: '2D1S', states: ['done', 'infusing', 'pending'] },
   },
@@ -318,8 +319,8 @@ export const INITIAL_MAR: MarRow[] = [
     section: 'inf',
     startDate: '14/Nov',
     route: 'IVF',
-    drug: 'KCl Cycle',
-    doseLine: '3D2S · KCl 20 mmol',
+    drug: '3D2S (D→S→D→S→D)',
+    doseLine: '500 mL · 62.5 mL/hr',
     vetted: true,
     right: {
       kind: 'bags',
@@ -330,59 +331,52 @@ export const INITIAL_MAR: MarRow[] = [
   {
     id: 'mar-cef',
     section: 'reg',
-    startDate: '14/Nov',
-    route: 'IV',
-    drug: 'Ceftriaxone',
-    doseLine: '1 g q24h',
+    startDate: '10/Nov',
+    route: 'PO',
+    drug: 'Metformin HCl tablet',
+    doseLine: '250 mg BD',
     vetted: true,
     right: {
       kind: 'reg',
       ticks: [
         { label: '20:00', state: 'given' },
         { label: '08:00', state: 'next' },
-        { label: '明 08:00', state: 'up' },
+        { label: '20:00', state: 'up' },
       ],
     },
   },
   {
     id: 'mar-im',
     section: 'reg',
-    startDate: '14/Nov',
-    route: 'IM',
-    drug: 'Diclofenac',
-    doseLine: '75 mg STAT',
+    startDate: '10/Nov',
+    route: 'PO',
+    drug: 'Theophylline SR',
+    doseLine: '200 mg TDS',
     vetted: true,
-    right: { kind: 'reg', ticks: [{ label: 'STAT', state: 'next' }] },
+    right: {
+      kind: 'reg',
+      ticks: [
+        { label: '昨 08:00', state: 'given' },
+        { label: '08:00', state: 'next' },
+        { label: '明 16:00', state: 'up' },
+      ],
+    },
   },
   {
     id: 'mar-sc',
     section: 'reg',
-    startDate: '14/Nov',
-    route: 'SC',
-    drug: 'Enoxaparin',
-    doseLine: '40 mg daily',
+    startDate: '10/Nov',
+    route: 'PO',
+    drug: 'Amlodipine',
+    doseLine: '5 mg Daily',
     vetted: true,
-    right: { kind: 'reg', ticks: [{ label: '08:00', state: 'given' }] },
-  },
-  {
-    id: 'mar-neb',
-    section: 'reg',
-    startDate: '14/Nov',
-    route: 'NEB',
-    drug: 'Salbutamol',
-    doseLine: '5 mg q6h',
-    vetted: true,
-    right: { kind: 'reg', ticks: [{ label: '06:00', state: 'next' }] },
-  },
-  {
-    id: 'mar-sl',
-    section: 'prn',
-    startDate: '14/Nov',
-    route: 'SL',
-    drug: 'GTN',
-    doseLine: '0.5 mg PRN',
-    vetted: true,
-    right: { kind: 'prn', last: '22:10', next: '22:15' },
+    right: {
+      kind: 'reg',
+      ticks: [
+        { label: '昨 08:00', state: 'given' },
+        { label: '08:00', state: 'next' },
+      ],
+    },
   },
   {
     id: 'mar-morph',
@@ -390,19 +384,19 @@ export const INITIAL_MAR: MarRow[] = [
     startDate: '14/Nov',
     route: 'IV',
     drug: 'Morphine',
-    doseLine: '2.5 mg PRN',
+    doseLine: '2–4 mg q4h · 殘痛 6/10',
     vetted: true,
-    right: { kind: 'prn', last: '00:00', next: '02:40' },
+    right: { kind: 'prn', last: '22:42', next: '02:40', note: '可以給 Can give' },
   },
   {
     id: 'mar-amlod',
     section: 'given',
     startDate: '14/Nov',
-    route: 'PO',
-    drug: 'Amlodipine',
-    doseLine: '5 mg nocte',
+    route: 'IV',
+    drug: 'Ceftriaxone',
+    doseLine: '2 g STAT',
     vetted: true,
-    right: { kind: 'given', time: '22:40' },
+    right: { kind: 'given', time: '01:30' },
   },
 ];
 
@@ -411,12 +405,12 @@ export const INITIAL_RESULTS: ResultRow[] = [
     id: 'cbc',
     kind: 'group',
     filter: 'labs',
-    badge: '血液',
-    title: 'CBC',
+    badge: '血液 Haem',
+    title: 'CBC 全血圖',
     items: [
       {
         id: 'hb',
-        label: 'Hb',
+        label: 'Hb 血紅蛋白',
         ref: '13.0–17.0 g/dL',
         chips: [
           { label: '', value: '13.8', flag: 'N' },
@@ -424,13 +418,12 @@ export const INITIAL_RESULTS: ResultRow[] = [
           { label: '', value: '12.5', flag: 'N' },
           { label: '', value: '11.9', flag: 'L' },
           { label: '', value: '10.8', flag: 'L', latest: true },
-          { label: '', value: '9.9', flag: 'L' },
         ],
       },
       {
         id: 'wbc',
-        label: 'WBC',
-        ref: '4.0–11.0',
+        label: 'WBC 白血球',
+        ref: '4.0–11.0 10⁹/L',
         chips: [
           { label: '', value: '12.1', flag: 'H' },
           { label: '', value: '13.8', flag: 'H' },
@@ -440,47 +433,75 @@ export const INITIAL_RESULTS: ResultRow[] = [
     ],
   },
   {
-    id: 'glucose',
-    kind: 'single',
-    filter: 'poct',
-    badge: 'POCT',
-    title: 'Glucose POCT',
-    ref: '4.0–7.8',
-    chips: [
-      { label: '', value: '7.9', flag: 'H' },
-      { label: '', value: '8.2', flag: 'H', latest: true },
+    id: 'abg',
+    kind: 'group',
+    filter: 'labs',
+    badge: '生化 Biochem',
+    title: 'ABG 動脈血氣',
+    items: [
+      {
+        id: 'ph',
+        label: 'pH',
+        ref: '7.35–7.45',
+        chips: [{ label: '', value: '7.43', flag: 'N', latest: true }],
+      },
+      {
+        id: 'pco2',
+        label: 'pCO₂',
+        ref: '4.7–6.0 kPa',
+        chips: [{ label: '', value: '4.4', flag: 'L', latest: true }],
+      },
+      {
+        id: 'po2',
+        label: 'pO₂',
+        ref: '10–13 kPa',
+        chips: [{ label: '', value: '8.6', flag: 'L', latest: true }],
+      },
+      {
+        id: 'hco3',
+        label: 'HCO₃⁻',
+        ref: '22–26 mmol/L',
+        chips: [{ label: '', value: '22.5', flag: 'N', latest: true }],
+      },
+      {
+        id: 'lac',
+        label: 'Lactate',
+        ref: '0.5–2.0 mmol/L',
+        chips: [{ label: '', value: '2.4', flag: 'H', latest: true }],
+      },
     ],
   },
   {
     id: 'cxr',
     kind: 'single',
     filter: 'radiology',
-    badge: 'X-Ray',
-    title: 'CXR [X-Ray]',
+    badge: 'X光 X-Ray',
+    title: 'CXR 胸片',
     time: '01:40',
     report: 'Right lower zone consolidation. No pleural effusion or pneumothorax.',
   },
   {
-    id: 'abg',
+    id: 'glucose',
     kind: 'single',
     filter: 'poct',
-    badge: 'POCT',
-    title: 'ABG',
-    time: '01:51',
+    badge: '床邊 POCT',
+    title: 'Glucose 血糖',
+    ref: '4.0–7.8 mmol/L',
     chips: [
-      { label: 'pH', value: '7.43', flag: 'N', latest: true },
-      { label: 'pCO₂', value: '4.4', flag: 'L', latest: true },
-      { label: 'pO₂', value: '8.6', flag: 'L', latest: true },
-      { label: 'HCO₃', value: '22.5', flag: 'N', latest: true },
-      { label: 'Lac', value: '2.4', flag: 'H', latest: true },
+      { label: '', value: '7.9', flag: 'H' },
+      { label: '', value: '8.2', flag: 'H', latest: true },
     ],
   },
 ];
 
 export const INITIAL_LOG: LogEntry[] = [
-  { id: 'al1', time: '01:52', summary: '治療 · Normal Saline 500 mL', status: '已開立' },
-  { id: 'al2', time: '01:48', summary: '檢查 · 胸片 CXR', status: '已開立' },
-  { id: 'al3', time: '01:45', summary: '觀察 · 全套生命表徵', status: '已開立' },
+  {
+    id: 'al1',
+    time: '01:48',
+    summary: '治療 Treat · IV Normal Saline 500 mL Full Rate STAT',
+    detail: '5 號床 · 執行：護士 Nurse',
+    status: '已開立 ORDERED',
+  },
 ];
 
 export const INITIAL_CHAT: ChatLine[] = [
@@ -489,20 +510,20 @@ export const INITIAL_CHAT: ChatLine[] = [
 ];
 
 export const MAR_FILTERS: { value: MarFilter; label: string }[] = [
-  { value: 'all', label: '全部' },
-  { value: 'due', label: 'Due' },
-  { value: 'inf', label: 'Inf' },
-  { value: 'reg', label: 'Reg' },
+  { value: 'all', label: '全部 All' },
+  { value: 'due', label: '待給 Due' },
+  { value: 'inf', label: '輸注中 Inf' },
+  { value: 'reg', label: '常規 Reg' },
   { value: 'prn', label: 'PRN' },
-  { value: 'given', label: 'Given' },
+  { value: 'given', label: '已給 Given' },
 ];
 
 export const MAR_SECTION_TITLE: Record<MarSection, string> = {
-  due: '到期 Due',
-  inf: '輸注中',
-  reg: '常規',
+  due: '待給 Due',
+  inf: '輸注中 Infusing',
+  reg: '常規 Regular',
   prn: '按需要 PRN',
-  given: '已給',
+  given: '已給 Given',
 };
 
 export function marVisible(rows: MarRow[], filter: MarFilter): MarRow[] {
@@ -767,15 +788,15 @@ export const BODY_MARKERS: {
   y: number;
   tone: 'iv' | 'oxygen' | 'line' | 'tube' | 'art';
 }[] = [
-  { id: 'nrbm', label: 'NRBM', x: 47, y: 5, tone: 'oxygen' },
-  { id: 'ng', label: 'NG', x: 68, y: 14, tone: 'line' },
-  { id: 'cvc', label: 'CVC', x: 47, y: 18, tone: 'iv' },
-  { id: 'chest', label: 'Chest tube', x: 31, y: 30, tone: 'tube' },
-  { id: 'iv', label: 'IV', x: 17, y: 41, tone: 'iv' },
-  { id: 'art', label: 'Arterial line', x: 77, y: 44, tone: 'art' },
-  { id: 'foley', label: 'Foley', x: 47, y: 52, tone: 'line' },
-  { id: 'drain', label: 'Drain', x: 62, y: 39, tone: 'tube' },
-  { id: 'io', label: 'IO', x: 38, y: 72, tone: 'iv' },
+  { id: 'nrbm', label: 'NRBM', x: 46.8, y: 3.9, tone: 'oxygen' },
+  { id: 'ng', label: 'NG', x: 68.2, y: 12.9, tone: 'line' },
+  { id: 'cvc', label: 'CVC', x: 47.1, y: 16.8, tone: 'iv' },
+  { id: 'chest', label: 'Chest tube', x: 31.1, y: 28.9, tone: 'tube' },
+  { id: 'iv', label: 'IV', x: 17.1, y: 40, tone: 'iv' },
+  { id: 'drain', label: 'Drain', x: 62.1, y: 38.9, tone: 'tube' },
+  { id: 'art', label: 'Arterial line', x: 77.1, y: 42.9, tone: 'art' },
+  { id: 'foley', label: 'Foley', x: 46.8, y: 51.1, tone: 'line' },
+  { id: 'io', label: 'IO', x: 38.2, y: 71.1, tone: 'iv' },
 ];
 
 export const SPEEDS: SpeedId[] = ['00', '1x', '2x', '4x'];

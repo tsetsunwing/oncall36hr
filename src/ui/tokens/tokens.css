@@ -88,6 +88,10 @@
   --ui-tone-warn-fg: #b86b0d;
   --ui-tone-warn-bg: rgba(184, 107, 13, 0.15);
   --ui-marker-tube: #e79639;
+  --ui-marker-oxygen: #4f8edb;
+  --ui-marker-line: #3b9090;
+  --ui-marker-iv: #8560c1;
+  --ui-marker-art: #db5b5b;
   --ui-tone-danger-fg: #b82929;
   --ui-tone-danger-bg: rgba(184, 41, 41, 0.13);
   --ui-tone-success-fg: #148c4d;

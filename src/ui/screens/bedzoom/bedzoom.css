@@ -49,7 +49,8 @@
 .bz-slot > .bz-monitor,
 .bz-slot > .bz-monitor-host,
 .bz-slot > .bz-chat,
-.bz-slot > .bz-dock {
+.bz-slot > .bz-dock,
+.bz-slot > .bz-right-lower {
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -94,6 +95,20 @@
   margin: 0;
   font-size: var(--ui-fs-body);
   color: var(--ui-text);
+}
+
+.bz-right-lower {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-gap-row);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.bz-right-lower > .bz-card {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .bz-results.bz-card.ui-prim-card {
@@ -172,14 +187,6 @@
   pointer-events: none;
 }
 
-.bz-marker[data-testid='marker-drain'] {
-  transform: translate(-50%, calc(-50% - var(--ui-gap-row)));
-}
-
-.bz-marker[data-testid='marker-art'] {
-  transform: translate(-50%, calc(-50% + var(--ui-gap-row)));
-}
-
 .bz .bz-marker .ui-prim-badge {
   min-width: 0;
   padding: 0 var(--ui-chip-pad-y);
@@ -192,15 +199,15 @@
 }
 
 .bz .bz-marker--iv .ui-prim-badge {
-  background: var(--ui-route-iv);
+  background: var(--ui-marker-iv);
 }
 
 .bz .bz-marker--oxygen .ui-prim-badge {
-  background: var(--ui-route-ivf);
+  background: var(--ui-marker-oxygen);
 }
 
 .bz .bz-marker--line .ui-prim-badge {
-  background: var(--ui-teal);
+  background: var(--ui-marker-line);
 }
 
 .bz .bz-marker--tube .ui-prim-badge {
@@ -210,7 +217,7 @@
 }
 
 .bz .bz-marker--art .ui-prim-badge {
-  background: var(--ui-tone-danger-fg);
+  background: var(--ui-marker-art);
 }
 
 .bz-neuro {

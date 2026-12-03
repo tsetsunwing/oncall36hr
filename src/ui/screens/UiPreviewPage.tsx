@@ -141,6 +141,7 @@ export function UiPreviewPage() {
             onZone={setZone}
             onShift={setShift}
             showFloorToggles={view.name !== 'bed'}
+            bedId={view.name === 'bed' ? view.bedId : undefined}
           />
           {view.name === 'floor' ? (
             <WardFloor

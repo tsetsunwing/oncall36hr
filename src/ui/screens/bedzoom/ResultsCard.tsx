@@ -22,56 +22,68 @@ export function ResultsCard({ rows, log }: { rows: ResultRow[]; log: LogEntry[] 
   const visible = resultVisible(rows, filter);
 
   return (
-    <Card
-      variant="floating"
-      className="bz-card bz-results"
-      title="結果"
-      collapsible
-      data-testid="results-card"
-      headerAction={
-        <div className="bz-filters" data-testid="result-filters">
-          {FILTERS.map((item) => (
-            <IconButton
-              key={item.id}
-              icon={item.icon}
-              compact
-              variant={filter === item.id ? 'surface' : 'ghost'}
-              className={filter === item.id ? 'bz-filter bz-filter--on' : 'bz-filter'}
-              aria-label={item.label}
-              aria-pressed={filter === item.id}
-              data-testid={`result-filter-${item.id}`}
-              onClick={() => setFilter(item.id)}
-            />
-          ))}
+    <div className="bz-right-lower">
+      <Card
+        variant="floating"
+        className="bz-card bz-results"
+        title="報告 Results"
+        collapsible
+        data-testid="results-card"
+        headerAction={
+          <div className="bz-filters" data-testid="result-filters">
+            {FILTERS.map((item) => (
+              <IconButton
+                key={item.id}
+                icon={item.icon}
+                compact
+                variant={filter === item.id ? 'surface' : 'ghost'}
+                className={filter === item.id ? 'bz-filter bz-filter--on' : 'bz-filter'}
+                aria-label={item.label}
+                aria-pressed={filter === item.id}
+                data-testid={`result-filter-${item.id}`}
+                onClick={() => setFilter(item.id)}
+              />
+            ))}
+          </div>
+        }
+      >
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 可捲動結果清單要俾鍵盤聚焦 */}
+        <div className="bz-results-list" tabIndex={0} aria-label="結果清單">
+          {visible.length === 0 ? <EmptyState title="沒有符合的結果" /> : null}
+          {visible.map((row) =>
+            row.kind === 'group' ? (
+              <GroupRow key={row.id} row={row} />
+            ) : (
+              <SingleRow key={row.id} row={row} />
+            ),
+          )}
         </div>
-      }
-    >
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 可捲動結果清單要俾鍵盤聚焦 */}
-      <div className="bz-results-list" tabIndex={0} aria-label="結果清單">
-        {visible.length === 0 ? <EmptyState title="沒有符合的結果" /> : null}
-        {visible.map((row) =>
-          row.kind === 'group' ? (
-            <GroupRow key={row.id} row={row} />
-          ) : (
-            <SingleRow key={row.id} row={row} />
-          ),
-        )}
-      </div>
-      <div className="bz-log" data-testid="action-log" aria-live="polite">
-        <div className="bz-section">行動紀錄</div>
+      </Card>
+      <Card
+        variant="floating"
+        className="bz-card bz-log-card"
+        title="行動記錄 Action Log"
+        collapsible
+        data-testid="action-log"
+      >
         {log.length === 0 ? <EmptyState title="未有行動" /> : null}
         {log.map((entry) => (
           <ListRow
             key={entry.id}
             density="compact"
             data-testid={`log-${entry.id}`}
+            leading={<span>{entry.time}</span>}
             primary={entry.summary}
-            secondary={entry.time}
-            trailing={<Badge variant={{ kind: 'tone', tone: 'info' }}>{entry.status}</Badge>}
+            secondary={entry.detail ?? ''}
+            trailing={
+              <Badge variant={{ kind: 'tone', tone: 'info' }}>
+                {entry.status === '已開立' ? '已開立 ORDERED' : entry.status}
+              </Badge>
+            }
           />
         ))}
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }
 

@@ -22,6 +22,7 @@ export function TopHud({
   onZone,
   onShift,
   showFloorToggles,
+  bedId,
 }: {
   shift: ShiftId;
   needs: Needs;
@@ -35,17 +36,23 @@ export function TopHud({
   onZone: (zone: ZoneId) => void;
   onShift: (shift: ShiftId) => void;
   showFloorToggles: boolean;
+  bedId?: string | undefined;
 }) {
+  const night = shift === 'night';
   return (
     <header className="wp-hud" data-testid="top-hud">
       <div className="wp-hud-row">
         <div className="wp-chip wp-clock">
-          <span>{shift === 'day' ? '日班' : '夜班'}</span>
-          <strong data-testid="hud-clock">{clockFor(shift)}</strong>
+          <strong data-testid="hud-clock">
+            {night ? '☾' : '☀'} {clockFor(shift)}
+          </strong>
+          <span>
+            {bedId ? `Bed ${bedId}` : night ? '深夜輪值 Night shift' : '日間輪值 Day shift'}
+          </span>
         </div>
-        <NeedMeter testId="need-energy" label="精力" value={needs.energy} />
-        <NeedMeter testId="need-hunger" label="飢餓" value={needs.hunger} />
-        <NeedMeter testId="need-bladder" label="如廁" value={needs.bladder} />
+        <NeedMeter testId="need-energy" label="疲倦 Fatigue" value={needs.energy} />
+        <NeedMeter testId="need-hunger" label="飢餓 Hunger" value={needs.hunger} />
+        <NeedMeter testId="need-bladder" label="內急 Urgency" value={needs.bladder} />
         <div className="wp-hud-spacer" />
         {showFloorToggles ? (
           <>
@@ -56,7 +63,7 @@ export function TopHud({
               data-testid="zone-a"
               onClick={() => onZone('A')}
             >
-              Zone A 14床
+              A區 Zone A · 14床 beds
             </Button>
             <Button
               variant="hud"
@@ -65,7 +72,7 @@ export function TopHud({
               data-testid="zone-b"
               onClick={() => onZone('B')}
             >
-              Zone B 5床
+              B區 Zone B · 5床 beds
             </Button>
             <Button
               variant="hud"
@@ -74,7 +81,7 @@ export function TopHud({
               data-testid="shift-toggle"
               onClick={() => onShift(shift === 'day' ? 'night' : 'day')}
             >
-              {shift === 'day' ? '日班' : '夜班'}
+              {shift === 'day' ? '日 Day' : '夜 Night'}
             </Button>
           </>
         ) : null}
@@ -91,7 +98,7 @@ export function TopHud({
           </Button>
         ))}
         <Button variant="hud" size="lg" data-testid="hud-save" onClick={onSave}>
-          儲存
+          儲存 Save
         </Button>
         <Button
           variant="hud"
@@ -100,7 +107,7 @@ export function TopHud({
           disabled={backDisabled}
           onClick={onBack}
         >
-          返回
+          ← 返回 Back
         </Button>
         <IconButton
           icon={Phone}
@@ -118,7 +125,7 @@ function NeedMeter({ testId, label, value }: { testId: string; label: string; va
   return (
     <div className="wp-chip wp-need" data-testid={testId}>
       <span>
-        {label} {value}
+        {label} {value}%
       </span>
       <ProgressMeter value={value} aria-label={label} />
     </div>
