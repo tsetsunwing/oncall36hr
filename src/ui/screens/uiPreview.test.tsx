@@ -1,0 +1,121 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { applySelfCare, INITIAL_NEEDS, marVisible, mewsTone } from '@/ui/mock/clinicalMock';
+import { UiPreviewPage } from './UiPreviewPage';
+
+describe('clinical mock helpers', () => {
+  it('maps MEWS tones and self-care', () => {
+    expect(mewsTone(1)).toBe('mews-low');
+    expect(mewsTone(3)).toBe('mews-mid');
+    expect(mewsTone(6)).toBe('mews-high');
+    expect(applySelfCare(INITIAL_NEEDS, 'water').hunger).toBeLessThan(INITIAL_NEEDS.hunger);
+    expect(applySelfCare(INITIAL_NEEDS, 'toilet').bladder).toBe(0);
+    expect(applySelfCare(INITIAL_NEEDS, 'nap').energy).toBeGreaterThan(INITIAL_NEEDS.energy);
+  });
+
+  it('filters MAR sections', () => {
+    const rows = marVisible(
+      [
+        {
+          id: 'a',
+          section: 'due',
+          startDate: '03/Dec',
+          route: 'PO',
+          drug: 'A',
+          doseLine: '1',
+          right: { kind: 'due', time: '08:00' },
+        },
+        {
+          id: 'b',
+          section: 'given',
+          startDate: '03/Dec',
+          route: 'IV',
+          drug: 'B',
+          doseLine: '2',
+          right: { kind: 'given', time: '09:00' },
+        },
+      ],
+      'due',
+    );
+    expect(rows.map((row) => row.id)).toEqual(['a']);
+  });
+});
+
+describe('UiPreviewPage', () => {
+  it('opens beds, landmarks, filters, orders, NIBP and phone', async () => {
+    const user = userEvent.setup();
+    render(<UiPreviewPage />);
+
+    expect(screen.getAllByTestId(/^bed-A/)).toHaveLength(14);
+    await user.click(screen.getByTestId('zone-b'));
+    expect(screen.getAllByTestId(/^bed-B/)).toHaveLength(5);
+
+    await user.click(screen.getByTestId('bed-B3'));
+    expect(screen.getByTestId('bedzoom')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('cardiac-monitor').querySelector('[data-testid="card-collapse"]'),
+    ).toBeNull();
+    expect(screen.getAllByTestId('card-collapse').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByTestId('marker-iv')).toHaveTextContent('IV');
+    expect(screen.getByTestId('marker-cvc')).toHaveTextContent('CVC');
+    expect(screen.getByTestId('marker-chest')).toHaveTextContent('Chest tube');
+    expect(screen.getByTestId('marker-art')).toHaveTextContent('Arterial line');
+    expect(screen.queryByText('神經與疼痛')).not.toBeInTheDocument();
+
+    const dots2 = document.querySelectorAll('[data-schedule="2D1S"] .ui-prim-bag-track__dot');
+    const dots3 = document.querySelectorAll('[data-schedule="3D2S"] .ui-prim-bag-track__dot');
+    expect(dots2).toHaveLength(3);
+    expect(dots3).toHaveLength(5);
+
+    await user.click(screen.getByRole('radio', { name: 'Due' }));
+    expect(screen.getByTestId('mar-row-mar-para')).toBeInTheDocument();
+    expect(screen.queryByTestId('mar-row-mar-amlod')).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('result-filter-labs'));
+    expect(screen.getByTestId('result-cbc')).toBeInTheDocument();
+    expect(screen.queryByTestId('result-cxr')).not.toBeInTheDocument();
+    expect(screen.getByTestId('result-item-hb').querySelectorAll('.ui-prim-badge')).toHaveLength(5);
+    await user.click(screen.getByTestId('result-filter-radiology'));
+    expect(screen.getByTestId('result-cxr')).toHaveTextContent('CXR [X-Ray]');
+
+    const beforeNibp = screen.getByTestId('nibp-value').textContent;
+    await user.click(screen.getByTestId('nibp-measure'));
+    expect(screen.getByTestId('nibp-value').textContent).not.toBe(beforeNibp);
+    expect(screen.getByTestId('action-log')).toHaveTextContent('NIBP');
+    expect(screen.getByTestId('chat-history')).toHaveTextContent('血壓量完喇');
+
+    await user.click(screen.getByTestId('dock-treat'));
+    await user.click(screen.getByRole('menuitem', { name: '氧氣' }));
+    await user.click(screen.getByRole('menuitem', { name: 'NC' }));
+    const sheet = screen.getByTestId('cascade-l3');
+    expect(sheet.querySelector('button[name="NRBM"]')).toBeNull();
+    expect(within(sheet).queryByRole('button', { name: 'NRBM' })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'NC' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('preview-strip')).toHaveTextContent('NC');
+    await user.click(screen.getByRole('button', { name: '確認醫囑' }));
+    expect(screen.getByTestId('action-log')).toHaveTextContent('氧氣 NC');
+    expect(screen.getByTestId('chat-history')).toHaveTextContent('氧氣調好喇');
+    expect(screen.getByTestId('mar-card')).toHaveTextContent('Oxygen NC');
+    expect(screen.getAllByTestId('chat-line').length).toBeLessThanOrEqual(6);
+
+    await user.click(screen.getByRole('button', { name: '更新 Pain' }));
+    expect(screen.getByTestId('neuro-pain')).toHaveTextContent('3/10');
+
+    await user.click(screen.getByTestId('hud-back'));
+    await user.click(screen.getByTestId('landmark-pantry'));
+    const hunger = screen.getByTestId('need-hunger').textContent;
+    await user.click(screen.getByTestId('landmark-action-water'));
+    expect(screen.getByTestId('need-hunger').textContent).not.toBe(hunger);
+
+    await user.click(screen.getByTestId('hud-phone'));
+    await user.type(screen.getByTestId('phone-search'), 'Lam');
+    expect(screen.getByText('Dr Lam')).toBeInTheDocument();
+    expect(screen.queryByText('Dr Chan')).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('phone-contact-lam'));
+    await user.type(screen.getByTestId('phone-composer'), '而家得唔得？');
+    await user.click(screen.getByRole('button', { name: '傳送' }));
+    expect(screen.getByText('而家得唔得？')).toBeInTheDocument();
+    expect(screen.getByText(/你講嘅我記住咗/)).toBeInTheDocument();
+  });
+});
