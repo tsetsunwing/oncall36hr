@@ -1,5 +1,6 @@
 /** Engine 嘅輸入（Event）同輸出（Effect）介面，對應 implementation-plan §2.3。 */
 import type { JsonValue } from './eventQueue';
+import type { OBSERVE_PARAMETER_IDS } from '../orders/observeParameters';
 import type { GameState } from './state';
 
 export type CoreIntent =
@@ -43,6 +44,12 @@ export type CoreIntent =
         summary?: string;
         /** 外科引流位置。只有 proc.drain 使用，由玩家填寫。 */
         site?: string;
+        /** 觀察面板結構化記錄。引擎只存起，不解析。 */
+        observation?: {
+          parameter: (typeof OBSERVE_PARAMETER_IDS)[number];
+          mode: 'once' | 'monitor';
+          interval?: 'q15min' | 'continuous';
+        };
         /** 結構化氧氣醫囑（設定目標、加濕、裝置）。 */
         oxygen?: {
           deviceId: string;

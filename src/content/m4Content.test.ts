@@ -23,7 +23,6 @@ describe('M4 content 表（T12／T13／T15–T18／T24／T28）', () => {
     expect(validateContent(clone(rawContent)).ok).toBe(true);
     for (const name of [
       'difficulty-profiles',
-      'rank-complexity',
       'delegation-results',
       'rank-behaviour',
       'scoring-rules',

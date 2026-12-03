@@ -109,6 +109,29 @@ export const aclsModelRowSchema = z
   })
   .strict();
 
+/** 可逆病因心停閾值監察：惡化階段內該數值由當前值漂向 threshold，到達即心臟停頓（數值為佔位，待臨床審核） */
+export const causeMonitorSchema = z
+  .object({
+    kind: z.enum(['VITAL', 'LAB']),
+    /** VITAL：hr／sbp／dbp／spo2／rr／temp；LAB：lab-baselines 嘅化驗項目 id（例如 k、ph） */
+    key: id,
+    direction: z.enum(['BELOW', 'ABOVE']),
+    threshold: z.number(),
+    unit: z.string(),
+    /** 同步漂移嘅其他生命徵象（例如 SBP 跌時 DBP 一齊跌），只限 VITAL */
+    companions: z
+      .array(
+        z
+          .object({
+            key: z.enum(['hr', 'sbp', 'dbp', 'spo2', 'rr', 'temp']),
+            threshold: z.number(),
+          })
+          .strict(),
+      )
+      .optional(),
+  })
+  .strict();
+
 /** H's and T's：每個可逆病因嘅檢查 order 同處理 order（catalog id） */
 export const aclsCauseRowSchema = z
   .object({
@@ -118,6 +141,7 @@ export const aclsCauseRowSchema = z
     group: z.enum(['H', 'T']),
     checkCatalogIds: z.array(id),
     treatCatalogIds: z.array(id).min(1),
+    monitor: causeMonitorSchema,
     reviewStatus,
     note: z.string(),
   })

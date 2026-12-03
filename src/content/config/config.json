@@ -120,6 +120,18 @@
     "alertCooldownSeconds": 600
   },
   "patient": {
+    "allergy": {
+      "chance": 0.15,
+      "classes": [
+        { "id": "penicillin", "weight": 5 },
+        { "id": "sulfonamide", "weight": 2 },
+        { "id": "nsaid", "weight": 2 },
+        { "id": "cephalosporin", "weight": 1 },
+        { "id": "macrolide", "weight": 1 },
+        { "id": "fluoroquinolone", "weight": 1 },
+        { "id": "tetracycline", "weight": 1 }
+      ]
+    },
     "demographics": {
       "ageMin": 18,
       "ageMax": 90,

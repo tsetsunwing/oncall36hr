@@ -18,9 +18,17 @@ function run(state: GameState, events: EngineEvent[]): GameState {
   return events.reduce((s, e) => engine.reduce(s, e).state, state);
 }
 
+function withPenicillinAllergy(state: GameState): GameState {
+  const p1 = state.patients.p1;
+  if (!p1) return state;
+  return { ...state, patients: { ...state.patients, p1: { ...p1, allergies: ['penicillin'] } } };
+}
+
 function gatedAugmentin(): GameState {
   const placed = engine.reduce(
-    engine.init({ seed: 'gv-1', mode: 'NIGHT', difficulty: 'MEDIUM', playerRank: 'MO' }),
+    withPenicillinAllergy(
+      engine.init({ seed: 'gv-1', mode: 'NIGHT', difficulty: 'MEDIUM', playerRank: 'MO' }),
+    ),
     say('augmentin 1.2 g iv'),
   );
   const requests = placed.effects.flatMap((e) => (e.type === 'AI_REQUEST' ? [e] : []));

@@ -8,7 +8,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "發燒、咳嗽、氣促",
-    "allergies": ["penicillin"],
     "diagnosisIds": ["pneumonia", "sepsis"],
     "diagnosisTerms": [
       "肺炎",
@@ -27,7 +26,6 @@
       "ARREST_PEA": [],
       "POST_ROSC": []
     },
-    "complexity": "COMPLEX",
     "reversibleCauseIds": ["cause.hypoxia", "cause.hypovolaemia"],
     "deathCause": "敗血性休克並發心臟停頓（肺部感染）",
     "wards": ["MED"]
@@ -41,8 +39,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "右小腿紅腫疼痛",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["cellulitis"],
     "diagnosisTerms": ["蜂窩組織炎", "cellulitis", "蜂窩織炎"],
     "symptomsByState": {
@@ -60,8 +56,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "左前臂紅腫發熱",
-    "complexity": "SIMPLE",
-    "allergies": ["penicillin"],
     "diagnosisIds": ["cellulitis"],
     "diagnosisTerms": ["蜂窩組織炎", "cellulitis", "蜂窩織炎"],
     "symptomsByState": {
@@ -79,8 +73,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "小便痛、間中發燒",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["uti"],
     "diagnosisTerms": ["尿道炎", "uti", "尿路感染", "urinary tract infection"],
     "symptomsByState": {
@@ -98,8 +90,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "小便頻密、下腹痛",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["uti"],
     "diagnosisTerms": ["尿道炎", "uti", "尿路感染", "urinary tract infection"],
     "symptomsByState": {
@@ -117,8 +107,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "長期咳嗽、間中氣喘",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["copd"],
     "diagnosisTerms": ["copd", "慢性阻塞性肺病", "肺氣腫", "慢阻肺"],
     "symptomsByState": {
@@ -136,8 +124,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "氣喘、痰多",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["copd"],
     "diagnosisTerms": ["copd", "慢性阻塞性肺病", "肺氣腫", "慢阻肺"],
     "symptomsByState": {
@@ -155,8 +141,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "頭暈、血壓偏高",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["hypertension"],
     "diagnosisTerms": ["高血壓", "hypertension", "htn"],
     "symptomsByState": {
@@ -174,8 +158,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "頭痛、血壓偏高",
-    "complexity": "SIMPLE",
-    "allergies": [],
     "diagnosisIds": ["hypertension"],
     "diagnosisTerms": ["高血壓", "hypertension", "htn"],
     "symptomsByState": {
@@ -193,8 +175,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "發燒、咳嗽、氣促",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["pneumonia", "sepsis"],
     "diagnosisTerms": [
       "肺炎",
@@ -222,8 +202,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "氣促、雙腳腫",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["heart-failure"],
     "diagnosisTerms": [
       "心衰竭",
@@ -250,8 +228,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "夜間氣促、咳嗽",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["heart-failure"],
     "diagnosisTerms": [
       "心衰竭",
@@ -278,8 +254,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "黑便、頭暈",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["gi-bleed"],
     "diagnosisTerms": [
       "上消化道出血",
@@ -306,8 +280,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "嘔血、上腹痛",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["gi-bleed"],
     "diagnosisTerms": [
       "上消化道出血",
@@ -334,8 +306,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "胸痛、氣促",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["pe"],
     "diagnosisTerms": ["肺栓塞", "pulmonary embolism", "pe", "dvt", "深靜脈血栓"],
     "symptomsByState": {
@@ -354,8 +324,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "單邊腳腫、氣促",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["pe"],
     "diagnosisTerms": ["肺栓塞", "pulmonary embolism", "pe", "dvt", "深靜脈血栓"],
     "symptomsByState": {
@@ -374,7 +342,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "胸口翳痛、出冷汗",
-    "allergies": [],
     "diagnosisIds": ["acs"],
     "diagnosisTerms": [
       "心肌梗塞",
@@ -393,9 +360,8 @@
       "POST_ROSC": [],
       "STABILISING": ["胸口仍然有少少痛"]
     },
-    "reversibleCauseIds": ["cause.thrombosis"],
+    "reversibleCauseIds": ["cause.thrombosis-coronary"],
     "deathCause": "急性冠狀動脈綜合症引致心室顫動，心臟停頓",
-    "complexity": "SCENARIO",
     "wards": ["MED"]
   },
   {
@@ -407,7 +373,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "末期病患、精神轉差",
-    "allergies": [],
     "diagnosisIds": ["end-stage-malignancy"],
     "diagnosisTerms": [
       "癌症",
@@ -426,7 +391,6 @@
     },
     "reversibleCauseIds": [],
     "deathCause": "末期疾病惡化引致心臟停頓",
-    "complexity": "SCENARIO",
     "wards": ["MED"]
   },
   {
@@ -438,7 +402,6 @@
       "code": "DNR"
     },
     "presentingComplaint": "末期病患、精神轉差",
-    "allergies": [],
     "diagnosisIds": ["end-stage-malignancy"],
     "diagnosisTerms": [
       "癌症",
@@ -457,7 +420,6 @@
     },
     "reversibleCauseIds": [],
     "deathCause": "末期疾病惡化引致心臟停頓",
-    "complexity": "SCENARIO",
     "wards": ["MED"]
   },
   {
@@ -469,7 +431,6 @@
       "code": "FULL"
     },
     "presentingComplaint": "胸口翳痛、出冷汗",
-    "allergies": [],
     "diagnosisIds": ["acs"],
     "diagnosisTerms": [
       "心肌梗塞",
@@ -489,9 +450,8 @@
       "STABILISING": ["胸口仍然有少少痛"],
       "CHEST_PAIN_NO_VF": ["胸口仍然翳痛", "出冷汗"]
     },
-    "reversibleCauseIds": ["cause.thrombosis"],
+    "reversibleCauseIds": ["cause.thrombosis-coronary"],
     "deathCause": "急性冠狀動脈綜合症引致心室顫動，心臟停頓",
-    "complexity": "COMPLEX",
     "wards": ["MED"]
   },
   {
@@ -503,8 +463,6 @@
       "code": "DNR"
     },
     "presentingComplaint": "夜間氣促、咳嗽",
-    "complexity": "COMPLEX",
-    "allergies": [],
     "diagnosisIds": ["heart-failure"],
     "diagnosisTerms": [
       "心衰竭",

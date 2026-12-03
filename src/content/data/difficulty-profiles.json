@@ -5,8 +5,6 @@
       "min": 6,
       "max": 8
     },
-    "complexityLevel": 1,
-    "complexRatio": 0.2,
     "phoneVolumeUplift": 0,
     "nightEventMultiplier": 1,
     "nurseSeniority": "SENIOR",
@@ -18,8 +16,6 @@
       "min": 8,
       "max": 11
     },
-    "complexityLevel": 2,
-    "complexRatio": 0.4,
     "phoneVolumeUplift": 0.1,
     "nightEventMultiplier": 1.5,
     "nurseSeniority": "NORMAL",
@@ -31,8 +27,6 @@
       "min": 10,
       "max": 13
     },
-    "complexityLevel": 3,
-    "complexRatio": 0.6,
     "phoneVolumeUplift": 0.2,
     "nightEventMultiplier": 2,
     "nurseSeniority": "NEW",

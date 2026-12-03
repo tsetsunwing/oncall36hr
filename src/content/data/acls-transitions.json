@@ -311,8 +311,15 @@
     "group": "H",
     "checkCatalogIds": ["lab.abg"],
     "treatCatalogIds": ["oxygen.nrb", "proc.intubation"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "spo2",
+      "direction": "BELOW",
+      "threshold": 60,
+      "unit": "%"
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
     "id": "cause.hypovolaemia",
@@ -321,18 +328,72 @@
     "group": "H",
     "checkCatalogIds": ["img.pocus", "lab.cbc"],
     "treatCatalogIds": ["fluid.ns500"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "sbp",
+      "direction": "BELOW",
+      "threshold": 50,
+      "unit": "mmHg",
+      "companions": [
+        {
+          "key": "dbp",
+          "threshold": 30
+        }
+      ]
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
-    "id": "cause.metabolic",
+    "id": "cause.acidosis",
     "kind": "CAUSE",
-    "label": "Hyper-/hypokalaemia、acidosis",
+    "label": "Hydrogen ion（酸中毒）",
     "group": "H",
-    "checkCatalogIds": ["lab.rft", "lab.abg"],
-    "treatCatalogIds": ["drug.calcium"],
+    "checkCatalogIds": ["lab.abg"],
+    "treatCatalogIds": ["drug.bicarbonate"],
+    "monitor": {
+      "kind": "LAB",
+      "key": "ph",
+      "direction": "BELOW",
+      "threshold": 6.8,
+      "unit": ""
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
+  },
+  {
+    "id": "cause.hyperkalaemia",
+    "kind": "CAUSE",
+    "label": "Hyperkalaemia",
+    "group": "H",
+    "checkCatalogIds": ["lab.ue", "lab.abg"],
+    "treatCatalogIds": ["drug.calcium", "drug.insulin"],
+    "monitor": {
+      "kind": "LAB",
+      "key": "k",
+      "direction": "ABOVE",
+      "threshold": 8.0,
+      "unit": "mmol/L"
+    },
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
+  },
+  {
+    "id": "cause.hypokalaemia",
+    "kind": "CAUSE",
+    "label": "Hypokalaemia",
+    "group": "H",
+    "checkCatalogIds": ["lab.ue", "lab.abg"],
+    "treatCatalogIds": ["drug.kcl"],
+    "monitor": {
+      "kind": "LAB",
+      "key": "k",
+      "direction": "BELOW",
+      "threshold": 2.0,
+      "unit": "mmol/L"
+    },
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
     "id": "cause.hypothermia",
@@ -341,8 +402,15 @@
     "group": "H",
     "checkCatalogIds": [],
     "treatCatalogIds": ["proc.rewarm"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "temp",
+      "direction": "BELOW",
+      "threshold": 28,
+      "unit": "°C"
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
     "id": "cause.tension-pneumothorax",
@@ -351,8 +419,15 @@
     "group": "T",
     "checkCatalogIds": ["img.cxr", "img.pocus"],
     "treatCatalogIds": ["proc.decompression", "proc.chesttube"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "spo2",
+      "direction": "BELOW",
+      "threshold": 60,
+      "unit": "%"
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
     "id": "cause.tamponade",
@@ -361,8 +436,21 @@
     "group": "T",
     "checkCatalogIds": ["img.pocus"],
     "treatCatalogIds": ["proc.pericardiocentesis"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "sbp",
+      "direction": "BELOW",
+      "threshold": 50,
+      "unit": "mmHg",
+      "companions": [
+        {
+          "key": "dbp",
+          "threshold": 30
+        }
+      ]
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
     "id": "cause.toxins",
@@ -371,17 +459,54 @@
     "group": "T",
     "checkCatalogIds": ["lab.abg"],
     "treatCatalogIds": ["drug.naloxone"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "rr",
+      "direction": "BELOW",
+      "threshold": 4,
+      "unit": "次/分"
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   },
   {
-    "id": "cause.thrombosis",
+    "id": "cause.thrombosis-coronary",
     "kind": "CAUSE",
-    "label": "Thrombosis（冠狀動脈／肺）",
+    "label": "Thrombosis（冠狀動脈）",
     "group": "T",
     "checkCatalogIds": ["ecg.12lead", "lab.troponin", "img.pocus"],
     "treatCatalogIds": ["drug.alteplase"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "sbp",
+      "direction": "BELOW",
+      "threshold": 50,
+      "unit": "mmHg",
+      "companions": [
+        {
+          "key": "dbp",
+          "threshold": 30
+        }
+      ]
+    },
     "reviewStatus": "PENDING_CLINICAL_REVIEW",
-    "note": "可逆病因處理 order 對應表為佔位內容，未經臨床審核。"
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
+  },
+  {
+    "id": "cause.thrombosis-pulmonary",
+    "kind": "CAUSE",
+    "label": "Thrombosis（肺栓塞）",
+    "group": "T",
+    "checkCatalogIds": ["img.pocus", "lab.ddimer"],
+    "treatCatalogIds": ["drug.alteplase"],
+    "monitor": {
+      "kind": "VITAL",
+      "key": "spo2",
+      "direction": "BELOW",
+      "threshold": 60,
+      "unit": "%"
+    },
+    "reviewStatus": "PENDING_CLINICAL_REVIEW",
+    "note": "可逆病因處理 order 對應表同心停閾值為佔位內容，未經臨床審核。"
   }
 ]

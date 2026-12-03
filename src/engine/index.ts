@@ -125,6 +125,7 @@ export type { PatientReport } from './case/patient';
 export { bedsideModule } from './bedside/bedside';
 export { caseModule } from './case/caseModule';
 export { composeOrderLabel } from './orders/label';
+export { OBSERVE_PARAMETER_IDS } from './orders/observeParameters';
 export {
   CT_BODY_PART_LABELS,
   CT_CONTRAST_LABELS,

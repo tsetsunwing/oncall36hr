@@ -61,13 +61,29 @@ const saves: SaveService = {
   ),
 };
 
+function allergicConfig() {
+  const base = getConfig();
+  return {
+    ...base,
+    patient: {
+      ...base.patient,
+      allergy: { chance: 1, classes: [{ id: 'penicillin', weight: 1 }] },
+    },
+  };
+}
+
 function open(
   model: string,
-  options: { timeoutMs?: number; seed?: string; difficulty?: 'EASY' | 'MEDIUM' | 'HARD' } = {},
+  options: {
+    timeoutMs?: number;
+    seed?: string;
+    difficulty?: 'EASY' | 'MEDIUM' | 'HARD';
+    penicillinAllergy?: boolean;
+  } = {},
 ) {
   const timer = manualTimer();
   const session = createGameSession({
-    config: getConfig(),
+    config: options.penicillinAllergy ? allergicConfig() : getConfig(),
     tables: getContent().tables,
     params: {
       seed: options.seed ?? 'int-1',
@@ -338,7 +354,7 @@ const requestKinds = () =>
 
 describe('M3：把關（真 gateway ＋ mock AI）', () => {
   it('Augmentin（penicillin 過敏）：藥房／護士提出關注 → gate 卡 → 堅持兩次 → 評級 → 放行 → 護士確認', async () => {
-    const { session } = open('mock-ok', { seed: 'int-gate' });
+    const { session } = open('mock-ok', { seed: 'int-gate', penicillinAllergy: true });
     session.actions.submitChat('p1', 'augmentin 1.2 g iv');
     await session.settled();
     let view = session.getSnapshot();
@@ -374,7 +390,10 @@ describe('M3：把關（真 gateway ＋ mock AI）', () => {
   });
 
   it('把關句子含裸數字（mock-gate-bad-line）→ guard 擋住：暫停＋重試橫幅，order 仍然等待，冇把關對白入 chat', async () => {
-    const { session } = open('mock-gate-bad-line', { seed: 'int-gate-bad' });
+    const { session } = open('mock-gate-bad-line', {
+      seed: 'int-gate-bad',
+      penicillinAllergy: true,
+    });
     session.actions.submitChat('p1', 'augmentin 1.2 g iv');
     await session.settled();
     const view = session.getSnapshot();

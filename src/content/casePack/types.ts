@@ -117,13 +117,11 @@ export interface CasePack {
   };
   readonly patient: {
     readonly codeStatus: 'FULL' | 'DNR';
-    readonly complexity: 'SIMPLE' | 'COMPLEX' | 'SCENARIO';
     readonly difficulty?: 'BASIC' | 'INTERMEDIATE' | 'ADVANCED';
     readonly ageMin?: number;
     readonly ageMax?: number;
     readonly sexConstraint?: 'M' | 'F';
     readonly complaint: string;
-    readonly allergies: readonly string[];
     readonly symptomsInitial: readonly string[];
     readonly pastHistory: readonly string[];
     readonly bindPatientName: false;

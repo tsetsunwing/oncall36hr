@@ -96,3 +96,20 @@ export function pickDemographics(
     bounds.ageMin + Math.floor(unitInterval(`${seed}\u0000demo-age\u0000${patientId}`) * span);
   return { sex, age };
 }
+
+/**
+ * 過敏屬於病人，唔屬於病例：用 seed 同病人 id 穩定抽（同 pickDemographics 一樣唔消耗遊戲 RNG）。
+ * 每位病人有 `chance` 機會有一個過敏類別，類別按權重抽。
+ */
+export function pickAllergies(seed: string, patientId: string, config: EngineConfig): string[] {
+  const { chance, classes } = config.patient.allergy;
+  if (unitInterval(`${seed}\u0000allergy-has\u0000${patientId}`) >= chance) return [];
+  const total = classes.reduce((sum, c) => sum + c.weight, 0);
+  let roll = unitInterval(`${seed}\u0000allergy-class\u0000${patientId}`) * total;
+  for (const c of classes) {
+    if (roll < c.weight) return [c.id];
+    roll -= c.weight;
+  }
+  const last = classes[classes.length - 1];
+  return last ? [last.id] : [];
+}

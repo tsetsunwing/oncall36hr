@@ -13,7 +13,7 @@ import { trackBandUrgency } from '../score/priority';
 import { scoreStateExit } from '../score/requiredOrders';
 import { awayOf } from './away';
 import { evaluateFsm } from './fsm';
-import { pickDemographics } from './demographics';
+import { pickAllergies, pickDemographics } from './demographics';
 import { pickHkName } from './hkNames';
 import { seedLabs } from './labs';
 import { NORMAL_PUPILS, gcsForConsciousness } from './patient';
@@ -28,6 +28,7 @@ import type {
   VitalNumbers,
 } from './tables';
 import { nextSample, resolveRhythm } from './vitals';
+import { driftVitals, forceArrestState, templateOf, worseningDrift } from './worsening';
 import type { Effect, Reduction } from '../core/events';
 import { interruptsSuppressed } from '../shift/suppress';
 
@@ -89,9 +90,17 @@ function applySample(
   const mewsTable = ctx.tables.mews[0];
   if (!mewsTable) throw new Error('缺少 MEWS 表');
 
-  const evaluated = evaluateFsm(patient, fsm, t, state.rng, {
-    blockArrest: interruptsSuppressed(state, ctx.config),
+  const suppressed = interruptsSuppressed(state, ctx.config);
+  const template = templateOf(patient, ctx.tables);
+  const driftBefore = worseningDrift(patient, fsm, template, ctx.tables, t);
+  let evaluated = evaluateFsm(patient, fsm, t, state.rng, {
+    blockArrest: suppressed || driftBefore !== null,
   });
+  const drift = worseningDrift(evaluated.patient, fsm, template, ctx.tables, t);
+  if (drift && drift.progress >= 1 && !suppressed) {
+    const forced = forceArrestState(evaluated.patient, fsm, t);
+    if (forced) evaluated = { ...evaluated, patient: forced };
+  }
   const fsmState = evaluated.patient.hidden.fsm.state;
   let working: GameState = { ...state, rng: evaluated.rng };
   if (fsmState !== patient.hidden.fsm.state) {
@@ -131,7 +140,8 @@ function applySample(
       rng,
       t,
     });
-    vitals = sample.vitals;
+    vitals =
+      drift && !fsm.states[fsmState]?.arrest ? driftVitals(sample.vitals, drift) : sample.vitals;
     base = sample.base;
     rng = sample.rng;
   }
@@ -200,7 +210,7 @@ export function createPatientState(
       ? { pastMedicalHistory: [...template.pastMedicalHistory] }
       : {}),
     ...(template.knownDiagnoses ? { knownDiagnoses: [...template.knownDiagnoses] } : {}),
-    allergies: [...template.allergies],
+    allergies: pickAllergies(state.seed, id, ctx.config),
     hidden: {
       caseTemplateId: template.id,
       diagnosisIds: [...template.diagnosisIds],

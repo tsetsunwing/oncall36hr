@@ -510,7 +510,6 @@ describe('病例：匯出與匯入', () => {
       code: 'FULL',
       complaint: '發燒、咳嗽',
       diagnosis_id: 'pneumonia',
-      complexity: 'SIMPLE',
       deteriorate_after_min: '15',
       symptoms_initial: '發燒|咳嗽',
       symptoms_deteriorating: '神志混亂',

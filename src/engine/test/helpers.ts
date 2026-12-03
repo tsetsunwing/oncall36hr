@@ -52,6 +52,7 @@ export const testConfig: EngineConfig = {
     alertCooldownSeconds: 600,
   },
   patient: {
+    allergy: { chance: 0, classes: [{ id: 'penicillin', weight: 1 }] },
     demographics: { ageMin: 18, ageMax: 90, femaleShare: 0.5 },
   },
   orders: {

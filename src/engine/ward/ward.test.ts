@@ -14,7 +14,7 @@ import {
 } from '../test/realEngine';
 import { incomingCallSpeakerId, logIncomingCall } from './callLog';
 import { handleCallArrival, handleRingAgain, respondToCall } from './calls';
-import { plannedCallCount, shiftSeconds } from './generate';
+import { isRandomPoolEligible, plannedCallCount, shiftSeconds } from './generate';
 import type { Call, DelegationTaskId, Rank } from './wardTypes';
 
 const engine = realEngine();
@@ -105,34 +105,18 @@ describe('病房生成', () => {
     expect(layouts.size).toBeGreaterThan(1);
   });
 
-  it('病情複雜度取難度同職級較高者（S-5 B）', () => {
-    const complexCount = (
-      rank: NewGameParams['playerRank'],
-      difficulty: NewGameParams['difficulty'],
-    ) => {
-      let complex = 0;
-      let total = 0;
-      for (let i = 0; i < 10; i++) {
-        const state = engine.init(
-          wardParams(`cx-${rank}-${difficulty}-${String(i)}`, rank, difficulty),
-        );
-        for (const patient of patientsOf(state)) {
-          total++;
-          const row = engine.tables['case-templates'].find(
-            (c) => c.id === patient.hidden.caseTemplateId,
-          );
-          if (row?.complexity === 'COMPLEX') complex++;
-        }
+  it('隨機病房唔會抽中劇本式病例（初始狀態必定心停）', () => {
+    const scripted = new Set(
+      engine.tables['case-templates']
+        .filter((t) => !isRandomPoolEligible(t, engine.tables))
+        .map((t) => t.id),
+    );
+    expect([...scripted].sort()).toEqual(['acs-vf-01', 'terminal-01', 'terminal-dnr-01']);
+    for (let i = 0; i < 10; i++) {
+      for (const patient of patientsOf(engine.init(wardParams(`pool-${String(i)}`)))) {
+        expect(scripted.has(patient.hidden.caseTemplateId)).toBe(false);
       }
-      return complex / total;
-    };
-    const easyHo = complexCount('HO', 'EASY');
-    const easyRes = complexCount('RES', 'EASY');
-    const hardHo = complexCount('HO', 'HARD');
-    const hardRes = complexCount('RES', 'HARD');
-    expect(easyRes).toBeGreaterThan(easyHo + 0.2);
-    expect(easyRes).toBeCloseTo(hardRes, 1);
-    expect(hardHo).toBeCloseTo(hardRes, 1);
+    }
   });
 
   it('護士按區分配：A 區同 B 區唔同一位', () => {

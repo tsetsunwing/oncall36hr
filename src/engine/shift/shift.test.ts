@@ -313,7 +313,7 @@ describe('超時與強制交更（§2.1）', () => {
   });
 
   it('超時期間唔可以開新工作（落 order、委派、新致電），但可以交更', () => {
-    const { engine, state } = toOvertime('ot-block');
+    const { engine, state } = toOvertime('ot-block-2');
     const sayResult = feed(engine, state, [say('check vitals')]);
     expect(sayResult.effects).toContainEqual({
       type: 'NOTICE',

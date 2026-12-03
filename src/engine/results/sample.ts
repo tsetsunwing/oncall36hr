@@ -10,10 +10,12 @@
  *      也不會借用其他診斷或其他病人的異常文字。
  * 只讀 activation 為 ACTIVE 而且 REVIEWED 的 case-results 列；INACTIVE 或未審核的列等同不存在。
  * 治療修飾值一律疊在數值之上，轉換狀態不會清除已套用的修飾值。
+ * 病例處於惡化階段（5H5T 數值漂移）時，相關化驗值再向心停閾值漂移（worsening.ts）。
  */
 import { labValueAt, readingForReport, roundTo } from '../case/labs';
 import type { Patient } from '../case/patient';
 import type { CaseResultRow, EngineTables, ResultItemRow, ResultRow } from '../case/tables';
+import { driftLabValue, worseningDriftFor } from '../case/worsening';
 import { patientTokens, vitalTokens } from '../chat/dialogue';
 import type { SampleSnapshot } from '../orders/orderTypes';
 
@@ -176,9 +178,14 @@ export function captureSample(
   const rows = activeCaseRows(tables, patient.hidden.caseTemplateId, result.id);
   const labs: SampleSnapshot['labs'] = {};
   if (result.kind === 'PANEL') {
+    const drift = worseningDriftFor(patient, tables, t);
     for (const item of result.items) {
       const lab = resolveLab(item, rows, patient, state, t, seed, orderId);
-      if (lab) labs[item.id] = lab;
+      if (lab) {
+        labs[item.id] = drift
+          ? { ...lab, value: driftLabValue(item.id, lab.value, item.decimals, drift) }
+          : lab;
+      }
     }
   }
   return {

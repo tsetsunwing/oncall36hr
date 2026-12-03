@@ -18,6 +18,8 @@ export const roundTopicSchema = z
   .object({
     id,
     diagnosisId: id,
+    /** 可選：限定單一病例模板 id；省略時依 diagnosisId 匹配所有同診斷病例 */
+    caseTemplateId: id.optional(),
     category: z.enum(ROUND_CATEGORIES),
     focus: z.string().min(1),
     keyFacts: z

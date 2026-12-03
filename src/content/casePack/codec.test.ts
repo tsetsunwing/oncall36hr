@@ -15,7 +15,6 @@ import {
 } from './codec';
 import {
   CODE_STATUS_OPTIONS,
-  COMPLEXITY_OPTIONS,
   SCENARIO_DIFFICULTY_OPTIONS,
   WARD_OPTIONS,
   analytesForInvestigation,
@@ -51,7 +50,7 @@ describe('case pack codec', () => {
     }
   });
 
-  it('rejects SURG/AandE, LIMITED code status, and STANDARD complexity in JSON and CSV with file + line', () => {
+  it('rejects SURG/AandE, and LIMITED code status in JSON and CSV with file + line', () => {
     const pack = createBlankCasePack('bad-1');
     expect(() => casePackFromJson(JSON.stringify({ ...pack, wardCode: 'SURG' }))).toThrow(
       /無效病房代碼「SURG」/,
@@ -64,11 +63,6 @@ describe('case pack codec', () => {
         JSON.stringify({ ...pack, patient: { ...pack.patient, codeStatus: 'LIMITED' } }),
       ),
     ).toThrow(/FULL|DNR/);
-    expect(() =>
-      casePackFromJson(
-        JSON.stringify({ ...pack, patient: { ...pack.patient, complexity: 'STANDARD' } }),
-      ),
-    ).toThrow(/SIMPLE|COMPLEX|SCENARIO/);
 
     const bundle = casePackToCsvBundle(pack);
     expect(() =>
@@ -86,12 +80,11 @@ describe('case pack codec', () => {
     ).toThrow(/case-pack-meta\.csv 第 2 行/);
   });
 
-  it('preserves complexity separately from difficulty and round-trips age/sex constraints', () => {
+  it('round-trips difficulty and age/sex constraints', () => {
     const pack = {
       ...createBlankCasePack('diff-1'),
       patient: {
         ...createBlankCasePack('diff-1').patient,
-        complexity: 'SIMPLE' as const,
         difficulty: 'ADVANCED' as const,
         ageMin: 60,
         ageMax: 80,
@@ -99,14 +92,12 @@ describe('case pack codec', () => {
       },
     };
     const jsonBack = casePackFromJson(casePackToJson(pack));
-    expect(jsonBack.patient.complexity).toBe('SIMPLE');
     expect(jsonBack.patient.difficulty).toBe('ADVANCED');
     expect(jsonBack.patient.ageMin).toBe(60);
     expect(jsonBack.patient.ageMax).toBe(80);
     expect(jsonBack.patient.sexConstraint).toBe('F');
 
     const csvBack = casePackFromCsvBundle(casePackToCsvBundle(pack));
-    expect(csvBack.patient.complexity).toBe('SIMPLE');
     expect(csvBack.patient.difficulty).toBe('ADVANCED');
     expect(csvBack.patient.ageMin).toBe(60);
     expect(csvBack.patient.ageMax).toBe(80);
@@ -229,7 +220,6 @@ describe('case pack codec', () => {
 
   it('keeps creator options aligned and marks 6 new antibiotics + class mappings as pending clinical review', () => {
     expect(CODE_STATUS_OPTIONS.map((o) => o.id)).toEqual(['FULL', 'DNR']);
-    expect(COMPLEXITY_OPTIONS.map((o) => o.id)).toEqual(['SIMPLE', 'COMPLEX', 'SCENARIO']);
     expect(SCENARIO_DIFFICULTY_OPTIONS.map((o) => o.id)).toEqual([
       'BASIC',
       'INTERMEDIATE',

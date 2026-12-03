@@ -13,10 +13,8 @@ import { EXAMPLE_CAP_WARD_PACK } from '@/content/casePack/exampleCapWard';
 import {
   ABX_DRUG_OPTIONS,
   ABX_REGIMEN_PRESETS,
-  ALLERGY_CHIPS,
   ATTAINMENT_KEYS,
   CODE_STATUS_OPTIONS,
-  COMPLEXITY_OPTIONS,
   CONSCIOUSNESS_OPTIONS,
   CXR_REPORT_PRESETS,
   CXR_REPORT_TEXT,
@@ -430,22 +428,6 @@ export function CreatorPage() {
                   }}
                 />
                 <SelectField
-                  label="複雜度（系統結構）"
-                  value={pack.patient.complexity}
-                  options={COMPLEXITY_OPTIONS}
-                  allowEmpty={false}
-                  onChange={(complexity) => {
-                    if (
-                      complexity !== 'SIMPLE' &&
-                      complexity !== 'COMPLEX' &&
-                      complexity !== 'SCENARIO'
-                    ) {
-                      return;
-                    }
-                    updatePack({ ...pack, patient: { ...pack.patient, complexity } });
-                  }}
-                />
-                <SelectField
                   label="情境難度（可選）"
                   value={pack.patient.difficulty ?? ''}
                   options={SCENARIO_DIFFICULTY_OPTIONS}
@@ -532,29 +514,6 @@ export function CreatorPage() {
                   }
                 />
               </Field>
-
-              <ChipRow
-                label="過敏（可多選；NKDA 會清走其他）"
-                options={ALLERGY_CHIPS}
-                selected={pack.patient.allergies}
-                onToggle={(id) => {
-                  if (id === 'nkda') {
-                    updatePack({
-                      ...pack,
-                      patient: { ...pack.patient, allergies: ['nkda'] },
-                    });
-                    return;
-                  }
-                  const withoutNkda = pack.patient.allergies.filter((a) => a !== 'nkda');
-                  updatePack({
-                    ...pack,
-                    patient: {
-                      ...pack.patient,
-                      allergies: toggleInList(withoutNkda, id),
-                    },
-                  });
-                }}
-              />
 
               <ChipRow
                 label="初始症狀（可多選）"

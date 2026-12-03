@@ -1,4 +1,4 @@
-import type { ReportContentStatus } from '@/engine';
+import type { OBSERVE_PARAMETER_IDS, ReportContentStatus } from '@/engine';
 import type { ReportBucket } from './reportGroup';
 import type { VitalBand } from './vitalBands';
 import type { WaveSpec } from './waveform';
@@ -321,6 +321,12 @@ export interface PlacedOrderParams {
   summary?: string;
   /** 外科引流位置，由玩家填寫。 */
   site?: string;
+  /** 觀察面板結構化記錄：參數、單次或監測、間距。 */
+  observation?: {
+    parameter: (typeof OBSERVE_PARAMETER_IDS)[number];
+    mode: 'once' | 'monitor';
+    interval?: 'q15min' | 'continuous';
+  };
   /** 結構化氧氣醫囑（設定目標、加濕、裝置），不與病人實測 SpO2 混淆。 */
   oxygen?: {
     deviceId: string;

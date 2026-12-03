@@ -1,6 +1,7 @@
 /**
  * 觀察面板：揀一個項目，檢查一次，或按引擎已有的監察間距設定。
  * 引擎沒有該間距時，本地記下醫囑，標籤寫上間距，不產生結果數字。
+ * 每個項目都有自己的目錄 id，另帶結構化 observation（參數、單次或監測、間距），行動記錄不靠文字區分。
  */
 import type { PlacedOrderParams } from './types';
 
@@ -54,6 +55,19 @@ export function defaultObserveInterval(parameter: ObserveParameterId): ObserveIn
   return 'q15min';
 }
 
+const PARAMETER_CATALOG: Record<ObserveParameterId, string | null> = {
+  vitals: null,
+  bp: 'obs.bp',
+  pulse: null,
+  rr: 'obs.rr',
+  temp: 'obs.temp',
+  spo2: 'obs.spo2',
+  io: 'obs.io',
+  gcs: 'obs.gcs',
+  pupils: 'obs.pupils',
+  pain: 'obs.pain',
+};
+
 function engineCatalog(
   parameter: ObserveParameterId,
   mode: ObserveMode,
@@ -78,10 +92,12 @@ export function buildObserveOrder(
   const name = parameterLabel(parameter);
   const text = mode === 'once' ? `檢查${name}` : `${name} ${intervalLabel(interval)}`;
   const catalogId = engineCatalog(parameter, mode, interval);
+  const observation: NonNullable<PlacedOrderParams['observation']> =
+    mode === 'once' ? { parameter, mode } : { parameter, mode, interval };
   return {
-    catalogId: catalogId ?? LOCAL_OBSERVATION_CATALOG_ID,
+    catalogId: catalogId ?? PARAMETER_CATALOG[parameter] ?? LOCAL_OBSERVATION_CATALOG_ID,
     text,
-    params: { drugFormularyId: null, dose: null, route: null, summary: text },
+    params: { drugFormularyId: null, dose: null, route: null, summary: text, observation },
     local: catalogId === null,
   };
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { gateRecordSchema } from '../gate/gateTypes';
+import { OBSERVE_PARAMETER_IDS } from './observeParameters';
 import { OXYGEN_HUMIDIFICATION_IDS, OXYGEN_SPO2_TARGET_IDS } from './oxygen';
 
 export const oxygenOrderMetaSchema = z
@@ -116,6 +117,15 @@ export const orderSchema = z
         summary: z.string().min(1).optional(),
         /** 外科引流位置，由玩家填寫。舊存檔沒有。 */
         site: z.string().min(1).optional(),
+        /** 觀察面板結構化記錄：檢查哪個參數、單次或監測及間距。舊存檔沒有。 */
+        observation: z
+          .object({
+            parameter: z.enum(OBSERVE_PARAMETER_IDS),
+            mode: z.enum(['once', 'monitor']),
+            interval: z.enum(['q15min', 'continuous']).optional(),
+          })
+          .strict()
+          .optional(),
         /** 結構化氧氣醫囑（設定目標、加濕、裝置）。舊存檔沒有此欄，靠 migration/相容層處理。 */
         oxygen: oxygenOrderMetaSchema.optional(),
       })

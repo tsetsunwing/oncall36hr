@@ -90,4 +90,51 @@ describe('巡房題由內容驅動（唔使 AI）', () => {
     expect(run.state.shift.rounds.active?.current?.phase).toBe('LOADING');
     expect(roundsAiKinds(run)).toEqual(['rounds.question']);
   });
+
+  it('caseTemplateId 只配對指定病例模板，唔會套用到同診斷其他病例', () => {
+    const templateSpecificTopic = {
+      id: 'pna-specific-tpl-test',
+      diagnosisId: 'pneumonia',
+      caseTemplateId: 'pna-ward-01',
+      category: 'HISTORY',
+      focus: '只屬於 pna-ward-01 嘅題目',
+      keyFacts: [
+        { id: 'f1', text: '要點一', keywords: ['關鍵一'] },
+        { id: 'f2', text: '要點二', keywords: ['關鍵二'] },
+      ],
+      question: '只屬於 pna-ward-01 嘅預寫題目',
+      hints: ['提示一', '提示二', '提示三'],
+      reviewStatus: 'PENDING_CLINICAL_REVIEW',
+      note: '',
+    } as const;
+
+    const specificEngine = kitEngine({ 'rounds-topics': [templateSpecificTopic] });
+    const init = specificEngine.init(kitParams('rounds-case-tpl'));
+    const offered = drive(specificEngine, init, 1 * H + 5).state;
+    const matchedPatient = Object.values(offered.patients).find(
+      (p) => p.hidden.caseTemplateId === 'pna-ward-01',
+    );
+    const otherPnaPatient = Object.values(offered.patients).find(
+      (p) =>
+        p.hidden.caseTemplateId !== 'pna-ward-01' && p.hidden.diagnosisIds.includes('pneumonia'),
+    );
+
+    if (matchedPatient) {
+      const run = feed(specificEngine, offered, [shiftAct('ROUND_BEGIN')]);
+      const current = run.state.shift.rounds.active?.current;
+      if (current?.patientId === matchedPatient.id) {
+        expect(current.topicId).toBe('pna-specific-tpl-test');
+      }
+    }
+    if (otherPnaPatient) {
+      const onlyOther = {
+        ...offered,
+        patients: { [otherPnaPatient.id]: otherPnaPatient },
+      };
+      const runOther = feed(specificEngine, onlyOther, [shiftAct('ROUND_BEGIN')]);
+      expect(runOther.state.shift.rounds.active?.current?.topicId).not.toBe(
+        'pna-specific-tpl-test',
+      );
+    }
+  });
 });

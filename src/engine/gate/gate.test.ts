@@ -49,9 +49,17 @@ function reply(run: Run, kind: string, payload: JsonValue, state?: GameState): R
   return feed(engine, state ?? run.state, events);
 }
 
+function withPenicillinAllergy(state: GameState): GameState {
+  const p1 = state.patients.p1;
+  if (!p1) return state;
+  return { ...state, patients: { ...state.patients, p1: { ...p1, allergies: ['penicillin'] } } };
+}
+
 /** 落 Augmentin（penicillin 過敏）：藥房 OBJECT、護士 CONFIRM → 決定點 */
 function toDecision(seed = 'gate-1', over: Partial<NewGameParams> = {}): Run {
-  const placed = feed(engine, fresh(seed, over), [say('augmentin 1.2 g iv')]);
+  const placed = feed(engine, withPenicillinAllergy(fresh(seed, over)), [
+    say('augmentin 1.2 g iv'),
+  ]);
   const pharmacy = reply(placed, 'gate.pharmacy', {
     verdict: 'OBJECT',
     concerns: [ALLERGY_CONCERN],

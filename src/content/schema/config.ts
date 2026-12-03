@@ -132,6 +132,14 @@ export const configSchema = z
       .strict(),
     patient: z
       .object({
+        allergy: z
+          .object({
+            chance: probability,
+            classes: z
+              .array(z.object({ id: z.string().min(1), weight: z.number().positive() }).strict())
+              .min(1),
+          })
+          .strict(),
         demographics: z
           .object({
             ageMin: z.number().int().positive(),

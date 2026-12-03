@@ -189,12 +189,6 @@ export const CODE_STATUS_OPTIONS: readonly Option[] = [
   { id: 'DNR', label: 'DNR（不作心肺復甦）' },
 ];
 
-export const COMPLEXITY_OPTIONS: readonly Option[] = [
-  { id: 'SIMPLE', label: 'SIMPLE（簡單，參與病房比例）' },
-  { id: 'COMPLEX', label: 'COMPLEX（複雜，參與病房比例）' },
-  { id: 'SCENARIO', label: 'SCENARIO（固定劇本，不參與隨機生成）' },
-];
-
 export const SCENARIO_DIFFICULTY_OPTIONS: readonly Option[] = [
   { id: 'BASIC', label: 'BASIC（基礎）' },
   { id: 'INTERMEDIATE', label: 'INTERMEDIATE（進階）' },
@@ -205,15 +199,6 @@ export const SEX_CONSTRAINT_OPTIONS: readonly Option[] = [
   { id: '', label: '隨機（不限制性別）' },
   { id: 'M', label: '限定男性（M）' },
   { id: 'F', label: '限定女性（F）' },
-];
-
-export const ALLERGY_CHIPS: readonly Option[] = [
-  { id: 'penicillin', label: '青黴素 penicillin' },
-  { id: 'cephalosporin', label: '頭孢 cephalosporin' },
-  { id: 'sulfa', label: '磺胺 sulfa' },
-  { id: 'aspirin', label: '阿司匹林 aspirin' },
-  { id: 'contrast', label: '造影劑 contrast' },
-  { id: 'nkda', label: '無已知藥物過敏 NKDA' },
 ];
 
 export const SYMPTOM_CHIPS: readonly string[] = [
