@@ -72,6 +72,7 @@ export function tokenDeclarations(): TokenDecl[] {
   push('color', '--ui-surface-solid', c.surfaceSolid);
   push('color', '--ui-surface-card', c.surfaceCard);
   push('color', '--ui-surface-hud', c.surfaceHud);
+  push('color', '--ui-surface-glass', c.surfaceGlass);
   push('color', '--ui-surface-need', c.surfaceNeed);
   push('color', '--ui-surface-float', c.surfaceFloat);
   push('color', '--ui-surface-start', c.surfaceStartPanel);

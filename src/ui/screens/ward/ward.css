@@ -72,13 +72,19 @@
   pointer-events: none;
 }
 
+.wp-chip,
+.wp-hud .ui-prim-btn--hud,
+.wp-hud .wp-hud-phone.ui-prim-icon-btn {
+  background: var(--ui-surface-glass);
+  backdrop-filter: blur(16px);
+}
+
 .wp-chip {
   display: flex;
   flex-direction: column;
   flex: 0 1 auto;
   justify-content: center;
   min-width: 0;
-  background: var(--ui-surface-hud);
   box-shadow: var(--ui-shadow-hud);
   border-radius: var(--ui-radius-hud);
   padding: var(--ui-gap-row) var(--ui-pad-card);
@@ -140,7 +146,6 @@
   min-height: var(--ui-hud-btn-h);
   flex: 0 0 auto;
   border-radius: var(--ui-radius-phone);
-  background: var(--ui-surface-hud);
   box-shadow: var(--ui-shadow-hud);
   color: var(--ui-text-hud);
 }

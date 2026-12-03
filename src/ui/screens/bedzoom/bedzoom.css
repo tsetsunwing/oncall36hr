@@ -130,26 +130,6 @@
   transform-origin: top left;
 }
 
-.bz-monitor-host .wave-lead {
-  appearance: none;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  padding: 0;
-  color: inherit;
-  pointer-events: none;
-  background: transparent;
-  border: 0;
-  font: inherit;
-  font-weight: var(--ui-fw-bold);
-}
-
-.bz-monitor-host .measure-mark,
-.bz-monitor-host .monitor-note,
-.bz-monitor-host .wave-pick {
-  display: none;
-}
-
 .bz-monitor-host .tile-unit {
   opacity: 1;
 }
@@ -186,8 +166,18 @@
 .bz-marker {
   position: absolute;
   z-index: var(--ui-z-raised);
+  font-size: 0;
+  line-height: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+.bz-marker[data-testid='marker-drain'] {
+  transform: translate(-50%, calc(-50% - var(--ui-gap-row)));
+}
+
+.bz-marker[data-testid='marker-art'] {
+  transform: translate(-50%, calc(-50% + var(--ui-gap-row)));
 }
 
 .bz .bz-marker .ui-prim-badge {
