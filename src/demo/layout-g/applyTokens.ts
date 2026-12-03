@@ -157,6 +157,9 @@ export function buildLayoutGTokenVars(): CssVarMap {
     '--g-hud-btn-h': px(s.hudBtnH),
     '--g-dock-h': px(s.dockH),
     '--g-filter-size': px(s.filterSize),
+    '--g-chip-pad-x': px(s.chipPadX),
+    '--g-chip-pad-y': px(s.chipPadY),
+    '--g-need-bar-h': px(s.needBarH),
     '--g-viewport-w': px(layout.playViewport.w),
     '--g-viewport-h': px(layout.playViewport.h),
 
@@ -228,7 +231,7 @@ export function ensureLayoutGTokensInjected(): void {
   const body = Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v};`)
     .join('\n');
-  const css = `/* generated from src/ui/tokens/tokens.json — do not hand-edit */\n.lg-demo,\n.layout-g-demo-host,\na.lg-entrance-link {\n${body}\n}\n`;
+  const css = `/* generated from src/ui/tokens/tokens.json — do not hand-edit */\n.lg-demo,\n.layout-g-demo-host,\n.ui-kit-host,\na.lg-entrance-link {\n${body}\n}\n`;
   let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
   if (!el) {
     el = document.createElement('style');

@@ -4,6 +4,7 @@ import { LayoutGDemo } from '@/demo/layout-g';
 import { ui } from '@/i18n';
 import { loadSettings, saveSettings, type SaveSlotView, type Settings } from '@/storage';
 import { CreatorPage, Layout, SettingsPage, StartPage } from '@/ui';
+import { UiKitPage } from '@/ui/pages/UiKitPage';
 import { PlayFrame } from '@/ui/frame/PlayFrame';
 import { selectStartGate } from '@/view';
 import { GameScreen } from './GameScreen';
@@ -70,6 +71,14 @@ export function App() {
     (candidate: Settings) => testConnection(candidate, devProxy ? { proxy: devProxy } : {}),
     [],
   );
+
+  if (route === 'ui-kit') {
+    return (
+      <Layout current="start">
+        <UiKitPage />
+      </Layout>
+    );
+  }
 
   if (route === 'demo-layout-g') {
     return (
