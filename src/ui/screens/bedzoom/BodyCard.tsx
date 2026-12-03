@@ -28,25 +28,6 @@ export function BodyCard() {
       collapsible
       data-testid="body-card"
     >
-      <div className="bz-body-stage">
-        <img src={previewAsset('body-silhouette.svg')} alt="" />
-        {BODY_MARKERS.map((marker) => (
-          <span
-            key={marker.id}
-            className="bz-marker"
-            data-testid={`marker-${marker.id}`}
-            style={{ left: `${String(marker.x)}%`, top: `${String(marker.y)}%` }}
-          >
-            {marker.tone === 'iv' ? (
-              <Badge variant={{ kind: 'route', route: 'IV' }}>{marker.label}</Badge>
-            ) : (
-              <Badge variant={{ kind: 'tone', tone: marker.tone === 'warn' ? 'warn' : 'info' }}>
-                {marker.label}
-              </Badge>
-            )}
-          </span>
-        ))}
-      </div>
       <div className="bz-neuro" data-testid="neuro-strip">
         {neuro.map((row) => (
           <div key={row.id} className="bz-neuro-row" data-testid={`neuro-${row.id}`}>
@@ -64,6 +45,25 @@ export function BodyCard() {
               }
             />
           </div>
+        ))}
+      </div>
+      <div className="bz-body-stage">
+        <img src={previewAsset('body-silhouette.svg')} alt="" />
+        {BODY_MARKERS.map((marker) => (
+          <span
+            key={marker.id}
+            className="bz-marker"
+            data-testid={`marker-${marker.id}`}
+            style={{ left: `${String(marker.x)}%`, top: `${String(marker.y)}%` }}
+          >
+            {marker.tone === 'iv' ? (
+              <Badge variant={{ kind: 'route', route: 'IV' }}>{marker.label}</Badge>
+            ) : (
+              <Badge variant={{ kind: 'tone', tone: marker.tone === 'warn' ? 'warn' : 'info' }}>
+                {marker.label}
+              </Badge>
+            )}
+          </span>
         ))}
       </div>
     </Card>

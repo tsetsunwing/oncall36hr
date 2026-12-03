@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button, Card } from '@/ui/primitives';
-import type { NibpReading } from '@/ui/mock/clinicalMock';
+import { Badge } from '@/ui/primitives';
+import { mewsTone, type NibpReading } from '@/ui/mock/clinicalMock';
 
-const WAVE = '0,18 8,18 14,18 18,6 22,30 26,18 40,18 48,18 52,8 56,28 60,18 80,18 120,18';
+const ECG = '0,14 18,14 24,14 28,4 32,22 36,14 58,14 66,14 70,6 74,20 78,14 120,14';
+const PLETH = '0,14 16,14 24,6 32,18 44,14 70,14 78,8 86,16 104,14 120,14';
+const ABP = '0,16 22,16 28,5 34,20 42,16 74,16 80,6 86,19 96,16 120,16';
 
 function prefersReducedMotion(): boolean {
   if (typeof window.matchMedia !== 'function') return true;
@@ -24,61 +26,82 @@ function useGentle(base: number, span: number): number {
   return value;
 }
 
+/**
+ * Figma「Cardiac Monitor Revised」（03e / 81:927）：
+ * 左欄 header + 波形，右欄直排參數。不可收合，冇 ⌃。
+ */
 export function CardiacMonitor({
   bedId,
   patientName,
+  age,
+  sex,
+  complaint,
+  mews,
   nibp,
-  onMeasureNibp,
 }: {
   bedId: string;
   patientName: string;
+  age: number;
+  sex: '男' | '女';
+  complaint: string;
+  mews: number;
   nibp: NibpReading;
-  onMeasureNibp: () => void;
 }) {
-  const hr = useGentle(92, 2);
-  const spo2 = useGentle(94, 1);
-  const rr = useGentle(22, 1);
-  const abpSys = useGentle(108, 3);
-  const abpDia = useGentle(64, 2);
+  const hr = useGentle(91, 2);
+  const spo2 = useGentle(92, 1);
+  const rr = useGentle(20, 1);
+  const abpSys = useGentle(120, 3);
+  const abpDia = useGentle(73, 2);
+  const sexMark = sex === '男' ? 'M' : 'F';
 
   return (
-    <Card variant="floating" className="bz-monitor bz-mon" data-testid="cardiac-monitor">
-      <div className="bz-monitor-grid">
-        <div className="bz-waves">
-          <header>
-            <span>
-              監察儀 · {bedId} · {patientName}
-            </span>
-            <span>Lead II</span>
-          </header>
-          <Wave tone="ecg" />
-          <Wave tone="pleth" />
-          <Wave tone="abp" />
-        </div>
-        <div>
-          <ul className="bz-params">
-            <Param testId="vital-hr" tone="hr" label="HR" value={String(hr)} />
-            <Param testId="vital-spo2" tone="spo2" label="SpO2" value={String(spo2)} />
-            <Param testId="vital-rr" tone="rr" label="RR" value={String(rr)} />
-            <Param
-              testId="vital-abp"
-              tone="abp"
-              label="ABP"
-              value={`${String(abpSys)}/${String(abpDia)}`}
-            />
-            <Param
-              testId="nibp-value"
-              tone="nibp"
-              label="NIBP"
-              value={`${String(nibp.sys)}/${String(nibp.dia)}`}
-            />
-          </ul>
-          <Button size="sm" variant="secondary" data-testid="nibp-measure" onClick={onMeasureNibp}>
-            量 NIBP
-          </Button>
+    <section
+      className="bz-monitor"
+      data-testid="cardiac-monitor"
+      data-design="revised"
+      aria-label="監察儀"
+    >
+      <div className="bz-mon-main">
+        <header className="bz-mon-head">
+          <strong>
+            Bed {bedId} · {patientName}
+          </strong>
+          <span>
+            {age}
+            {sexMark} · {complaint}
+          </span>
+          <div className="bz-mon-rhythm">
+            <span>節律 Rhythm：Sinus</span>
+            <Badge variant={{ kind: 'tone', tone: mewsTone(mews) }}>MEWS {mews}</Badge>
+          </div>
+        </header>
+        <div className="bz-mon-waves">
+          <Wave label="II" tone="ecg" points={ECG} />
+          <Wave label="Pleth" tone="pleth" points={PLETH} />
+          <Wave label="ABP" tone="abp" points={ABP} />
         </div>
       </div>
-    </Card>
+      <ul className="bz-mon-params">
+        <Param testId="vital-hr" tone="hr" label="HR" unit="bpm" value={String(hr)} />
+        <Param testId="vital-spo2" tone="spo2" label="SpO2" unit="%" value={String(spo2)} />
+        <Param
+          testId="nibp-value"
+          tone="nibp"
+          label="NIBP"
+          unit="mmHg"
+          value={`${String(nibp.sys)}/${String(nibp.dia)}`}
+        />
+        <Param testId="vital-rr" tone="rr" label="RR" unit="/min" value={String(rr)} />
+        <Param testId="vital-temp" tone="temp" label="Temp" unit="°C" value="36.8" />
+        <Param
+          testId="vital-abp"
+          tone="abp"
+          label="ABP"
+          unit="mmHg"
+          value={`${String(abpSys)}/${String(abpDia)}`}
+        />
+      </ul>
+    </section>
   );
 }
 
@@ -86,25 +109,41 @@ function Param({
   testId,
   tone,
   label,
+  unit,
   value,
 }: {
   testId: string;
   tone: string;
   label: string;
+  unit: string;
   value: string;
 }) {
   return (
-    <li>
-      <span className={`bz-param bz-param--${tone}`}>{label}</span>
+    <li className={`bz-mon-param bz-mon-param--${tone}`}>
+      <span className="bz-mon-param-name">
+        <span>{label}</span>
+        <span className="bz-mon-unit">{unit}</span>
+      </span>
       <strong data-testid={testId}>{value}</strong>
     </li>
   );
 }
 
-function Wave({ tone }: { tone: 'ecg' | 'pleth' | 'abp' }) {
+function Wave({
+  label,
+  tone,
+  points,
+}: {
+  label: string;
+  tone: 'ecg' | 'pleth' | 'abp';
+  points: string;
+}) {
   return (
-    <svg className="bz-wave" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
-      <polyline className={`bz-wave-line bz-wave-line--${tone}`} points={WAVE} />
-    </svg>
+    <div className={`bz-mon-wave bz-mon-wave--${tone}`}>
+      <span>{label}</span>
+      <svg viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points={points} />
+      </svg>
+    </div>
   );
 }

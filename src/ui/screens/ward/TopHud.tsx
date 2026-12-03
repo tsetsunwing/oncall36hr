@@ -51,6 +51,37 @@ export function TopHud({
         </Card>
         <Card variant="floating" className="wp-hud-card">
           <div className="wp-actions">
+            {showFloorToggles ? (
+              <>
+                <Button
+                  variant="hud"
+                  size="lg"
+                  aria-pressed={zone === 'A'}
+                  data-testid="zone-a"
+                  onClick={() => onZone('A')}
+                >
+                  Zone A 14床
+                </Button>
+                <Button
+                  variant="hud"
+                  size="lg"
+                  aria-pressed={zone === 'B'}
+                  data-testid="zone-b"
+                  onClick={() => onZone('B')}
+                >
+                  Zone B 5床
+                </Button>
+                <Button
+                  variant="hud"
+                  size="lg"
+                  aria-pressed={shift === 'night'}
+                  data-testid="shift-toggle"
+                  onClick={() => onShift(shift === 'day' ? 'night' : 'day')}
+                >
+                  {shift === 'day' ? '日班' : '夜班'}
+                </Button>
+              </>
+            ) : null}
             {SPEEDS.map((item) => (
               <Button
                 key={item}
@@ -81,50 +112,6 @@ export function TopHud({
           </div>
         </Card>
       </div>
-      {showFloorToggles ? (
-        <div className="wp-hud-row">
-          <Card variant="floating" className="wp-hud-card wp-zone">
-            <div className="wp-toggles">
-              <Button
-                variant="hud"
-                size="lg"
-                aria-pressed={zone === 'A'}
-                data-testid="zone-a"
-                onClick={() => onZone('A')}
-              >
-                Zone A 14床
-              </Button>
-              <Button
-                variant="hud"
-                size="lg"
-                aria-pressed={zone === 'B'}
-                data-testid="zone-b"
-                onClick={() => onZone('B')}
-              >
-                Zone B 5床
-              </Button>
-              <Button
-                variant="hud"
-                size="lg"
-                aria-pressed={shift === 'day'}
-                data-testid="shift-day"
-                onClick={() => onShift('day')}
-              >
-                日班
-              </Button>
-              <Button
-                variant="hud"
-                size="lg"
-                aria-pressed={shift === 'night'}
-                data-testid="shift-night"
-                onClick={() => onShift('night')}
-              >
-                夜班
-              </Button>
-            </div>
-          </Card>
-        </div>
-      ) : null}
     </header>
   );
 }

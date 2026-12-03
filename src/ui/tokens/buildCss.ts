@@ -123,10 +123,13 @@ export function tokenDeclarations(): TokenDecl[] {
 
   push('mews', '--ui-mews-low', c.mewsOk);
   push('mews', '--ui-mews-low-bg', c.mewsOkSoft);
+  push('mews', '--ui-mews-low-chip', c.mewsOkChip);
   push('mews', '--ui-mews-mid', c.warn);
   push('mews', '--ui-mews-mid-bg', c.warnSoft);
+  push('mews', '--ui-mews-mid-chip', c.mewsWarnChip);
   push('mews', '--ui-mews-high', c.gradeH);
   push('mews', '--ui-mews-high-bg', c.gradeHSoft);
+  push('mews', '--ui-mews-high-chip', c.mewsHighChip);
 
   push('flag', '--ui-flag-h', 'var(--ui-tone-danger-fg)');
   push('flag', '--ui-flag-h-bg', 'var(--ui-tone-danger-bg)');

@@ -222,6 +222,11 @@ export function bedsFor(zone: ZoneId): BedHotspot[] {
   return zone === 'A' ? ZONE_A_BEDS : ZONE_B_BEDS;
 }
 
+export function mewsFor(bedId: string): number {
+  const bed = [...ZONE_A_BEDS, ...ZONE_B_BEDS].find((row) => row.id === bedId);
+  return bed?.mews ?? 0;
+}
+
 export function landmarksFor(zone: ZoneId): LandmarkPin[] {
   return zone === 'A' ? ZONE_A_LANDMARKS : ZONE_B_LANDMARKS;
 }

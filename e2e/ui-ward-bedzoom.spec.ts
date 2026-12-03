@@ -39,12 +39,17 @@ test.describe('Ward floor and bed zoom preview', () => {
 
     const hud = await boxes(page, '[data-testid="top-hud"] .ui-prim-btn');
     const hudHeights = hud.map((box) => box.height);
+    const hudTops = hud.map((box) => box.y);
     expect(Math.max(...hudHeights) - Math.min(...hudHeights)).toBeLessThanOrEqual(1);
+    expect(Math.max(...hudTops) - Math.min(...hudTops)).toBeLessThanOrEqual(1);
     for (const height of hudHeights) expect(height).toBeCloseTo(46, 0);
+    await expect(page.getByTestId('shift-day')).toHaveCount(0);
+    await expect(page.getByTestId('shift-night')).toHaveCount(0);
 
     await page.getByTestId('zone-b').click();
     expect(await page.locator('[data-testid^="bed-B"]').count()).toBe(5);
-    await page.getByTestId('shift-night').click();
+    await page.getByTestId('shift-toggle').click();
+    await expect(page.getByTestId('shift-toggle')).toHaveText('夜班');
     await expect(page.getByTestId('ward-floor')).toHaveAttribute('data-art', /night/);
     await page.getByTestId('landmark-rest').click();
     await expect(page.getByTestId('landmark-screen')).toBeVisible();
@@ -64,20 +69,36 @@ test.describe('Ward floor and bed zoom preview', () => {
     const chat = (await boxes(page, '[data-testid="chat-history"]'))[0];
     const dock = (await boxes(page, '[data-testid="clinical-dock"]'))[0];
     const results = (await boxes(page, '[data-testid="results-card"]'))[0];
-    expect(body && chat && !overlaps(body, chat)).toBeTruthy();
+    expect(body && chat && overlaps(body, chat)).toBeTruthy();
     expect(mar && chat && !overlaps(mar, chat)).toBeTruthy();
+    const stackTop = await page.evaluate(() => {
+      const bodyEl = document.querySelector('[data-testid="body-card"]');
+      const chatEl = document.querySelector('[data-testid="chat-history"]');
+      if (!(bodyEl instanceof HTMLElement) || !(chatEl instanceof HTMLElement)) return '';
+      const bodyBox = bodyEl.getBoundingClientRect();
+      const chatBox = chatEl.getBoundingClientRect();
+      const x = Math.max(bodyBox.left, chatBox.left) + 12;
+      const y = Math.max(bodyBox.top, chatBox.top) + 12;
+      return document.elementFromPoint(x, y)?.closest('[data-testid="body-card"]')
+        ? 'body'
+        : 'other';
+    });
+    expect(stackTop).toBe('body');
     expect(results && dock && results.y + results.height <= dock.y + 1).toBeTruthy();
 
     const layout = await page.evaluate(() => {
       const log = document.querySelector('[data-testid="action-log"]');
       const list = document.querySelector('.bz-results-list');
       const monitor = document.querySelector('[data-testid="cardiac-monitor"]');
+      const frame = document.querySelector('.bz-frame');
       if (
         !(log instanceof HTMLElement) ||
         !(list instanceof HTMLElement) ||
-        !(monitor instanceof HTMLElement)
+        !(monitor instanceof HTMLElement) ||
+        !(frame instanceof HTMLElement) ||
+        !(monitor.parentElement instanceof HTMLElement)
       ) {
-        return { overflow: 999, gridArea: '' };
+        return { overflow: 999, design: '', slot: '', areas: 'missing' };
       }
       const logBox = log.getBoundingClientRect();
       const listBox = list.getBoundingClientRect();
@@ -89,10 +110,17 @@ test.describe('Ward floor and bed zoom preview', () => {
         if (bottom > top && bottom > logBox.top + 1)
           overflow = Math.max(overflow, bottom - logBox.top);
       }
-      return { overflow, gridArea: getComputedStyle(monitor).gridArea };
+      return {
+        overflow,
+        design: monitor.dataset.design ?? '',
+        slot: getComputedStyle(monitor.parentElement).position,
+        areas: getComputedStyle(frame).gridTemplateAreas,
+      };
     });
     expect(layout.overflow).toBeLessThanOrEqual(1);
-    expect(layout.gridArea).toContain('mon');
+    expect(layout.design).toBe('revised');
+    expect(layout.slot).toBe('absolute');
+    expect(layout.areas).toBe('none');
 
     const dockButtons = await boxes(page, '[data-testid="clinical-dock"] .bz-dock-btn');
     const dockHeights = dockButtons.map((box) => box.height);
@@ -119,7 +147,11 @@ test.describe('Ward floor and bed zoom preview', () => {
     await expect(page.getByTestId('result-abg')).toBeVisible();
 
     const nibp = await page.getByTestId('nibp-value').innerText();
-    await page.getByTestId('nibp-measure').click();
+    await expect(page.getByRole('button', { name: '量 NIBP' })).toHaveCount(0);
+    await page.getByTestId('dock-observe').click();
+    await page.getByRole('menuitem', { name: '量 NIBP' }).click();
+    await page.getByRole('menuitem', { name: '即時量度' }).click();
+    await page.getByRole('button', { name: '確認醫囑' }).click();
     await expect(page.getByTestId('nibp-value')).not.toHaveText(nibp);
     await expect(page.getByTestId('action-log')).toContainText('NIBP');
     await expect(page.getByTestId('chat-history')).toContainText('血壓量完喇');

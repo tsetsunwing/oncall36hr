@@ -96,10 +96,13 @@
   /* MEWS */
   --ui-mews-low: #268c59;
   --ui-mews-low-bg: rgba(38, 140, 89, 0.14);
+  --ui-mews-low-chip: #d8f3e6;
   --ui-mews-mid: #b86b0d;
   --ui-mews-mid-bg: rgba(184, 107, 13, 0.15);
+  --ui-mews-mid-chip: #fde8c8;
   --ui-mews-high: #b82929;
   --ui-mews-high-bg: rgba(184, 41, 41, 0.13);
+  --ui-mews-high-chip: #f8d4d4;
 
   /* 結果旗標 H / L / N */
   --ui-flag-h: var(--ui-tone-danger-fg);
