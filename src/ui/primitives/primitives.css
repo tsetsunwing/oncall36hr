@@ -373,6 +373,11 @@
   outline: none;
   padding: 8px 0;
 }
+.ui-prim-scope .ui-prim-input-wrap .ui-prim-input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
 .ui-prim-textarea {
   min-height: 72px;
   resize: vertical;
@@ -440,6 +445,8 @@
 }
 .ui-prim-select--compact .ui-prim-select__native {
   height: 22px;
+}
+.ui-prim-chip-overflow .ui-prim-select--compact .ui-prim-select__native {
   max-width: 72px;
   padding-right: 14px;
   background-image:
@@ -452,6 +459,13 @@
     4px 4px,
     4px 4px;
   background-repeat: no-repeat;
+}
+.ui-prim-select:not(.ui-prim-select--compact) {
+  width: 100%;
+}
+.ui-prim-select:not(.ui-prim-select--compact) .ui-prim-select__native {
+  width: 100%;
+  max-width: none;
 }
 .ui-prim-chip-overflow .ui-prim-select--compact {
   min-height: 22px;
