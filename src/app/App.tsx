@@ -5,6 +5,7 @@ import { ui } from '@/i18n';
 import { loadSettings, saveSettings, type SaveSlotView, type Settings } from '@/storage';
 import { CreatorPage, Layout, SettingsPage, StartPage } from '@/ui';
 import { UiKitPage } from '@/ui/pages/UiKitPage';
+import { UiPreviewOuterPage } from '@/ui/pages/UiPreviewOuterPage';
 import { UiPreviewPage } from '@/ui/screens/UiPreviewPage';
 import { PlayFrame } from '@/ui/frame/PlayFrame';
 import { selectStartGate } from '@/view';
@@ -83,6 +84,10 @@ export function App() {
 
   if (route === 'ui-preview') {
     return <UiPreviewPage />;
+  }
+
+  if (route === 'ui-preview-outer') {
+    return <UiPreviewOuterPage />;
   }
 
   if (route === 'demo-layout-g') {

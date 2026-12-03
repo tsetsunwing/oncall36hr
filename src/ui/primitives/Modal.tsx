@@ -9,6 +9,7 @@ import { useEscapeDismiss } from './hooks';
 export interface ModalAction {
   label: string;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  disabled?: boolean;
   onClick: () => void;
 }
 
@@ -70,6 +71,7 @@ export function Modal({
                   key={action.label}
                   variant={action.variant ?? 'secondary'}
                   size="sm"
+                  disabled={action.disabled}
                   onClick={action.onClick}
                 >
                   {action.label}

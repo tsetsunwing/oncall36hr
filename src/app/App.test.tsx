@@ -42,6 +42,7 @@ describe('App (M0 gate)', () => {
   it('parses the layout preview route', () => {
     expect(parseRoute('#/ui-preview')).toBe('ui-preview');
     expect(parseRoute('#/ui-preview?bed=A5')).toBe('ui-preview');
+    expect(parseRoute('#/ui-preview-outer')).toBe('ui-preview-outer');
   });
 
   it('starts directly when a key was already stored', () => {
