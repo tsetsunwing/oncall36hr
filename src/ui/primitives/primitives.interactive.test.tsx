@@ -25,6 +25,20 @@ describe('Stepper', () => {
     await user.click(screen.getByRole('button', { name: '減少' }));
     expect(onChange).toHaveBeenCalledWith(4);
   });
+
+  it('disables bump buttons at min and max', () => {
+    const { rerender } = host(
+      <Stepper aria-label="邊界" value={1} onChange={vi.fn()} min={1} max={10} />,
+    );
+    expect(screen.getByRole('button', { name: '減少' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '增加' })).toBeEnabled();
+    rerender(
+      <div className="ui-kit-host ui-prim-scope">
+        <Stepper aria-label="邊界" value={10} onChange={vi.fn()} min={1} max={10} />
+      </div>,
+    );
+    expect(screen.getByRole('button', { name: '增加' })).toBeDisabled();
+  });
 });
 
 describe('ChipGroup', () => {
@@ -123,6 +137,25 @@ describe('Tabs', () => {
       />,
     );
     await user.click(screen.getByRole('tab', { name: 'B' }));
+    expect(onChange).toHaveBeenCalledWith('b');
+  });
+
+  it('moves selection with arrow keys', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    host(
+      <Tabs
+        aria-label="分頁"
+        value="a"
+        onChange={onChange}
+        options={[
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' },
+        ]}
+      />,
+    );
+    await user.tab();
+    await user.keyboard('{ArrowRight}');
     expect(onChange).toHaveBeenCalledWith('b');
   });
 });

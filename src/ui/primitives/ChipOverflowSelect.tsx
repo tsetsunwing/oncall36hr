@@ -39,7 +39,7 @@ export function ChipOverflowSelect({
       <Select
         compact
         value={overflowValue}
-        placeholder="▾"
+        placeholder=""
         aria-label={overflowLabel}
         options={overflowOptions}
         onChange={(next) => {

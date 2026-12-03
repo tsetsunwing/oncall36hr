@@ -19,6 +19,7 @@
   --ui-fs-chip: var(--g-fs-chip);
   --ui-fs-label: var(--g-fs-label);
   --ui-shadow-card: var(--g-shadow-card);
+  --ui-white: var(--g-white);
   color: var(--ui-text);
   font-size: var(--ui-fs-body);
   font-family: inherit;
@@ -29,6 +30,17 @@
 .ui-prim-scope *::before,
 .ui-prim-scope *::after {
   box-sizing: border-box;
+}
+
+/* Isolate primitives from legacy global button/select rules */
+.ui-prim-scope .ui-prim-btn,
+.ui-prim-scope .ui-prim-icon-btn,
+.ui-prim-scope .ui-prim-chip,
+.ui-prim-scope .ui-prim-tab,
+.ui-prim-scope .ui-prim-cascade__item,
+.ui-prim-scope .ui-prim-list-row--interactive {
+  min-height: 0;
+  font-family: inherit;
 }
 
 /* Button */
@@ -46,7 +58,8 @@
   transition:
     background 0.15s,
     border-color 0.15s,
-    opacity 0.15s;
+    opacity 0.15s,
+    filter 0.15s;
 }
 .ui-prim-btn:disabled,
 .ui-prim-btn[aria-disabled='true'] {
@@ -124,18 +137,27 @@
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
+  min-height: 0;
+  max-height: none;
+  box-sizing: border-box;
 }
 .ui-prim-icon-btn--sm {
   width: 28px;
   height: 28px;
+  min-width: 28px;
+  max-height: 28px;
 }
 .ui-prim-icon-btn--md {
   width: 32px;
   height: 32px;
+  min-width: 32px;
+  max-height: 32px;
 }
 .ui-prim-icon-btn--compact {
   width: 28px;
   height: 28px;
+  min-width: 28px;
+  max-height: 28px;
 }
 .ui-prim-icon-btn--ghost {
   background: transparent;
@@ -172,6 +194,10 @@
   border-color: var(--g-chip-selected-border);
   color: var(--g-text-strong);
   font-weight: var(--g-fw-semibold);
+}
+.ui-prim-chip--unit {
+  cursor: default;
+  pointer-events: none;
 }
 .ui-prim-chip--disabled,
 .ui-prim-chip:disabled {
@@ -388,8 +414,11 @@
   color: var(--ui-text);
 }
 .ui-prim-select--compact {
-  padding: 2px 4px;
+  padding: 0 var(--g-chip-pad-x);
   min-height: 22px;
+  height: 22px;
+  align-items: center;
+  gap: 0;
 }
 .ui-prim-select__native {
   border: 0;
@@ -398,6 +427,32 @@
   color: inherit;
   cursor: pointer;
   max-width: 160px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  width: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.2;
+}
+.ui-prim-select--compact .ui-prim-select__native {
+  height: 22px;
+  max-width: 72px;
+  padding-right: 14px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 7px) calc(50% + 1px),
+    calc(100% - 3px) calc(50% + 1px);
+  background-size:
+    4px 4px,
+    4px 4px;
+  background-repeat: no-repeat;
+}
+.ui-prim-chip-overflow .ui-prim-select--compact {
+  min-height: 22px;
+  height: 22px;
 }
 
 /* Stepper */
@@ -409,13 +464,19 @@
 }
 .ui-prim-stepper__value {
   width: 48px;
+  height: 28px;
+  min-height: 0;
   text-align: center;
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius-input);
   background: var(--ui-surface);
   font-size: var(--ui-fs-body);
-  padding: 4px;
+  padding: 0 4px;
   color: var(--ui-text);
+  box-sizing: border-box;
+}
+.ui-prim-stepper .ui-prim-chip {
+  min-height: 28px;
 }
 
 /* ListRow */
@@ -470,8 +531,9 @@
   position: absolute;
   left: 0;
   z-index: 40;
-  min-width: 160px;
-  max-width: min(320px, 92vw);
+  min-width: max-content;
+  width: max-content;
+  max-width: min(480px, 92vw);
   border-radius: var(--g-radius-float);
   border: 1px solid var(--ui-line);
   background: var(--ui-surface);
@@ -491,7 +553,8 @@
 .ui-prim-cascade {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: flex-start;
 }
 .ui-prim-cascade__col {
   min-width: 140px;
@@ -500,13 +563,15 @@
   gap: 4px;
 }
 .ui-prim-cascade__item {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
+  min-height: 28px;
   text-align: left;
   border: 1px solid transparent;
   border-radius: var(--g-radius-menu-row);
   background: transparent;
-  padding: 8px 10px;
+  padding: 4px 10px;
   font-size: var(--ui-fs-body);
   cursor: pointer;
   color: var(--ui-text);
@@ -555,7 +620,7 @@
 /* Banner */
 .ui-prim-banner {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--ui-radius-card);
@@ -581,11 +646,27 @@
   border-color: var(--ui-danger);
   font-weight: var(--g-fw-semibold);
 }
+.ui-prim-banner__body {
+  flex: 1;
+  min-width: 0;
+}
 .ui-prim-banner__actions {
   display: inline-flex;
   gap: 6px;
+  flex-shrink: 0;
+  align-items: center;
+}
+.ui-prim-banner__dismiss {
   margin-left: auto;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.ui-prim-banner--critical .ui-prim-banner__dismiss-btn {
+  color: var(--ui-white);
+}
+.ui-prim-banner--critical .ui-prim-banner__dismiss-btn:hover:not(:disabled) {
+  background: var(--g-white-08);
 }
 
 /* Tabs */
@@ -606,6 +687,8 @@
   font-weight: var(--g-fw-medium);
   cursor: pointer;
   color: var(--ui-muted);
+  min-height: 0;
+  line-height: 1.2;
 }
 .ui-prim-tab[aria-selected='true'] {
   background: var(--ui-surface);
@@ -777,4 +860,100 @@
 
 html.ui-prim-modal-open {
   overflow: hidden;
+}
+
+.ui-kit-status {
+  font-size: var(--ui-fs-label);
+  color: var(--g-text-strong);
+  margin-top: 8px;
+}
+
+/* Focus rings (override legacy amber focus in global styles.css) */
+.ui-prim-scope .ui-prim-btn:focus-visible,
+.ui-prim-scope .ui-prim-icon-btn:focus-visible,
+.ui-prim-scope .ui-prim-chip:focus-visible,
+.ui-prim-scope .ui-prim-tab:focus-visible,
+.ui-prim-scope .ui-prim-cascade__item:focus-visible,
+.ui-prim-scope .ui-prim-select__native:focus-visible,
+.ui-prim-scope .ui-prim-list-row--interactive:focus-visible,
+.ui-prim-scope .ui-prim-stepper__value:focus-visible {
+  outline: 2px solid var(--ui-teal);
+  outline-offset: 2px;
+}
+
+/* Hover / active feedback */
+.ui-prim-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.ui-prim-btn--primary:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+.ui-prim-btn--secondary:hover:not(:disabled) {
+  border-color: var(--ui-teal);
+  color: var(--ui-teal);
+}
+.ui-prim-btn--ghost:hover:not(:disabled) {
+  background: var(--g-teal-soft-preview);
+}
+.ui-prim-btn--danger:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.ui-prim-btn--hud:hover:not(:disabled) {
+  border-color: var(--ui-teal);
+}
+.ui-prim-icon-btn:hover:not(:disabled) {
+  border-color: var(--ui-teal);
+  background: var(--g-teal-soft-preview);
+}
+.ui-prim-icon-btn:active:not(:disabled) {
+  filter: brightness(0.96);
+}
+.ui-prim-chip:hover:not(:disabled):not(.ui-prim-chip--unit) {
+  border-color: var(--ui-teal);
+}
+.ui-prim-chip:active:not(:disabled):not(.ui-prim-chip--unit) {
+  filter: brightness(0.98);
+}
+.ui-prim-tab:hover:not(:disabled) {
+  color: var(--ui-teal);
+}
+.ui-prim-tab:active:not(:disabled) {
+  background: var(--g-teal-soft-preview);
+}
+.ui-prim-cascade__item:hover {
+  background: var(--g-teal-soft-preview);
+}
+.ui-prim-select:hover {
+  border-color: var(--ui-teal);
+}
+
+/* Preserve variant colours when disabled (override global button:disabled) */
+.ui-prim-scope .ui-prim-btn--primary:disabled {
+  background: var(--ui-teal);
+  border-color: var(--ui-teal);
+  color: var(--ui-white);
+  opacity: 0.45;
+}
+.ui-prim-scope .ui-prim-btn--secondary:disabled {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+  opacity: 0.45;
+}
+.ui-prim-scope .ui-prim-btn--ghost:disabled {
+  background: transparent;
+  color: var(--ui-teal);
+  opacity: 0.45;
+}
+.ui-prim-scope .ui-prim-btn--danger:disabled {
+  background: var(--ui-danger);
+  border-color: var(--ui-danger);
+  color: var(--ui-white);
+  opacity: 0.45;
+}
+
+.ui-kit-section--fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }

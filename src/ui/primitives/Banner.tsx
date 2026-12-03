@@ -39,7 +39,16 @@ export function Banner({ tone, children, actions, onDismiss, className, ...rest 
         </div>
       ) : null}
       {onDismiss ? (
-        <IconButton icon={X} aria-label="關閉提示" variant="ghost" compact onClick={onDismiss} />
+        <div className="ui-prim-banner__dismiss">
+          <IconButton
+            icon={X}
+            aria-label="關閉提示"
+            variant="ghost"
+            compact
+            className="ui-prim-banner__dismiss-btn"
+            onClick={onDismiss}
+          />
+        </div>
       ) : null}
     </div>
   );

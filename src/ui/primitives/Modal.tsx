@@ -41,7 +41,13 @@ export function Modal({
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="ui-prim-modal-backdrop" role="presentation" onMouseDown={onClose}>
+    <div
+      className="ui-kit-host ui-prim-scope ui-prim-modal-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <ModalDialog titleId={titleId} ariaLabel={ariaLabel}>
         <Card
           variant="solid"

@@ -57,6 +57,7 @@ export function Stepper({
         aria-label="減少"
         variant="ghost"
         compact
+        disabled={value <= min}
         onClick={() => bump(-step)}
       />
       <input
@@ -82,12 +83,15 @@ export function Stepper({
           }
         }}
       />
-      {unit ? <span className="ui-prim-chip ui-prim-chip--selected">{unit}</span> : null}
+      {unit ? (
+        <span className="ui-prim-chip ui-prim-chip--selected ui-prim-chip--unit">{unit}</span>
+      ) : null}
       <IconButton
         icon={Plus}
         aria-label="增加"
         variant="ghost"
         compact
+        disabled={value >= max}
         onClick={() => bump(step)}
       />
       {presets?.map((p) => (

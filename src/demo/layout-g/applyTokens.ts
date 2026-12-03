@@ -157,6 +157,9 @@ export function buildLayoutGTokenVars(): CssVarMap {
     '--g-hud-btn-h': px(s.hudBtnH),
     '--g-dock-h': px(s.dockH),
     '--g-filter-size': px(s.filterSize),
+    '--g-chip-pad-x': px(s.chipPadX),
+    '--g-chip-pad-y': px(s.chipPadY),
+    '--g-need-bar-h': px(s.needBarH),
     '--g-viewport-w': px(layout.playViewport.w),
     '--g-viewport-h': px(layout.playViewport.h),
 
