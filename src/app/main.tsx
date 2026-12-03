@@ -11,6 +11,7 @@ import './styles.css';
 import './v2.css';
 import '@/demo/layout-g/layout-g.css';
 import '@/ui/primitives/primitives.css';
+import '@/ui/screens/outer/outer.css';
 
 ensureLayoutGTokensInjected();
 
