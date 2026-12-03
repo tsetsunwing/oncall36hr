@@ -97,7 +97,7 @@ export function ClinicalDock({
           onSubmit={sendChat}
           submitLabel="傳送"
           aria-label="病床訊息"
-          placeholder="同護士講"
+          placeholder="輸入訊息給護士 Enter message / order..."
           data-testid="dock-chat"
         />
         <DockButton
@@ -115,7 +115,7 @@ export function ClinicalDock({
           />
         </DockButton>
         <DockButton
-          label="檢查 Test"
+          label="檢查 Tests"
           testId="dock-test"
           tone="bz-dock-btn bz-dock-btn--test"
           open={menu === 'test'}

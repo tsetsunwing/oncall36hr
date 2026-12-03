@@ -1,12 +1,6 @@
 import type { CSSProperties } from 'react';
-import { CardiacMonitor } from './CardiacMonitor';
-import { BodyCard } from './BodyCard';
-import { ChartCard } from './ChartCard';
-import { ClinicalDock } from './ClinicalDock';
-import { MarCard } from './MarCard';
-import { ResultsCard } from './ResultsCard';
+import { MonitorPanel } from '@/ui/game/MonitorPanel';
 import {
-  mewsFor,
   previewAsset,
   type ChatLine,
   type LogEntry,
@@ -16,6 +10,12 @@ import {
   type OrderDraft,
   type ResultRow,
 } from '@/ui/mock/clinicalMock';
+import { BodyCard } from './BodyCard';
+import { previewMonitor, previewPatient } from './previewMonitor';
+import { ChartCard } from './ChartCard';
+import { ClinicalDock } from './ClinicalDock';
+import { MarCard } from './MarCard';
+import { ResultsCard } from './ResultsCard';
 
 /** Figma 03e（1920×1080）卡片係疊喺全出血床位上面，唔係固定欄網格。 */
 const FRAME_W = 1920;
@@ -39,6 +39,7 @@ export function BedZoom({
   nibp,
   onSubmit,
   onChat,
+  onMeasureNibp,
 }: {
   patient: MockPatient;
   mar: MarRow[];
@@ -48,6 +49,7 @@ export function BedZoom({
   nibp: NibpReading;
   onSubmit: (draft: OrderDraft) => void;
   onChat: (text: string) => void;
+  onMeasureNibp: () => void;
 }) {
   const lines = chat.slice(-6);
   return (
@@ -59,15 +61,18 @@ export function BedZoom({
           aria-hidden="true"
         />
         <div className="bz-slot bz-slot--monitor" style={slot(24, 100, 470, 200)}>
-          <CardiacMonitor
-            bedId={patient.bedId}
-            patientName={patient.name}
-            age={patient.age}
-            sex={patient.sex}
-            complaint={patient.complaint}
-            mews={mewsFor(patient.bedId)}
-            nibp={nibp}
-          />
+          <div
+            className="bz-monitor-host frame-desktop"
+            data-testid="cardiac-monitor"
+            data-design="revised"
+          >
+            <MonitorPanel
+              patient={previewPatient(patient)}
+              monitor={previewMonitor(nibp)}
+              bedLabel={patient.bedId}
+              onMeasureNibp={onMeasureNibp}
+            />
+          </div>
         </div>
         <div className="bz-slot bz-slot--body" style={slot(24, 336, 322, 618)}>
           <BodyCard />
@@ -83,7 +88,7 @@ export function BedZoom({
         </div>
         <div className="bz-slot bz-slot--chat" style={slot(24, 710, 1344, 280)}>
           <div className="bz-chat" data-testid="chat-history" aria-live="polite">
-            <div className="bz-chat-title">對話紀錄</div>
+            <div className="bz-chat-title">Chat History</div>
             {lines.map((line) => (
               <div
                 key={line.id}
@@ -92,7 +97,9 @@ export function BedZoom({
                 }
                 data-testid="chat-line"
               >
-                <span className="bz-chat-who">{line.who === 'nurse' ? '護士' : '你'}</span>
+                <span className="bz-chat-who">
+                  {line.who === 'nurse' ? '張護士 Nurse' : '你 You'}
+                </span>
                 <span>{line.text}</span>
               </div>
             ))}

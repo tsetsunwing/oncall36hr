@@ -11,38 +11,90 @@
 }
 
 .ui-preview__stage {
+  position: relative;
   flex: 1;
+  min-height: 0;
+}
+
+.ui-preview__scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.ui-preview__scene > .wp-scene,
+.ui-preview__scene > .bz {
+  position: absolute;
+  inset: 0;
+}
+
+.ui-preview__content {
+  position: absolute;
+  inset: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--ui-gap-hud);
-  padding: var(--ui-gap-hud);
+}
+
+.ui-preview__content[data-inset='hud'] {
+  top: calc(var(--ui-hud-btn-h) + var(--ui-gap-hud) + var(--ui-pad-card) + var(--ui-gap-row));
+  padding: 0 var(--ui-gap-hud) var(--ui-gap-hud);
 }
 
 .wp-hud {
+  position: absolute;
+  z-index: var(--ui-z-hud);
+  top: var(--ui-gap-hud);
+  right: var(--ui-gap-hud);
+  left: var(--ui-gap-hud);
   display: flex;
   flex-direction: column;
   background: transparent;
   min-width: 0;
+  pointer-events: none;
 }
 
 .wp-hud-row {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ui-gap-hud);
-  flex-wrap: nowrap;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.wp-hud-card.ui-prim-card {
-  display: flex;
   align-items: center;
   gap: var(--ui-gap-row);
+  flex-wrap: nowrap;
   min-width: 0;
-  background: var(--ui-surface-hud);
+  pointer-events: auto;
+}
+
+.wp-hud-spacer {
+  flex: 1 1 auto;
+  min-width: var(--ui-gap-hud);
+  pointer-events: none;
+}
+
+.wp-speed-label {
+  flex: 0 0 auto;
+  color: var(--ui-muted-hud);
+  font-size: var(--ui-fs-label);
+  font-weight: var(--ui-fw-medium);
+  white-space: nowrap;
+}
+
+.wp-chip,
+.wp-hud .ui-prim-btn--hud,
+.wp-hud .wp-hud-phone.ui-prim-icon-btn {
+  background: var(--ui-surface-glass);
+  backdrop-filter: blur(16px);
+}
+
+.wp-chip {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  justify-content: center;
+  min-width: 0;
   box-shadow: var(--ui-shadow-hud);
+  border-radius: var(--ui-radius-hud);
   padding: var(--ui-gap-row) var(--ui-pad-card);
 }
 
@@ -64,16 +116,20 @@
   color: var(--ui-text-on-accent);
 }
 
-.wp-actions [data-testid^='zone-'][aria-pressed='true'] {
+.wp-hud [data-testid^='zone-'][aria-pressed='true'] {
   background: var(--ui-zone-selected);
   border-color: var(--ui-zone-selected);
   color: var(--ui-text-on-accent);
 }
 
 .wp-clock {
-  display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
+  justify-content: center;
+  height: var(--ui-hud-btn-h);
   min-width: calc(var(--ui-need-w) / 2);
+  padding-block: 0;
+  gap: 0;
 }
 
 .wp-clock strong {
@@ -89,47 +145,47 @@
   color: var(--ui-text-hud);
 }
 
-.wp-hud-row > .wp-hud-card:first-child {
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-
-.wp-hud-row > .wp-hud-card:last-child {
-  flex-shrink: 0;
-}
-
-.wp-needs {
-  display: flex;
-  gap: var(--ui-gap-row);
-  min-width: 0;
-}
-
 .wp-need {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ui-chip-pad-x);
   width: auto;
+  height: var(--ui-hud-btn-h);
+  min-height: var(--ui-hud-btn-h);
+  max-height: var(--ui-hud-btn-h);
   min-width: 0;
-  flex: 1 1 auto;
-  max-width: calc(var(--ui-need-w) - var(--ui-gap-hud) - var(--ui-gap-hud));
+  max-width: var(--ui-need-w);
+  flex: 1 1 var(--ui-need-w);
+  padding-block: 0;
+  padding-inline: var(--ui-gap-row);
 }
 
-.wp-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-gap-row);
-  flex-wrap: nowrap;
-  min-width: 0;
-  overflow: hidden;
+.wp-need span {
+  white-space: nowrap;
+}
+
+.wp-need .ui-prim-progress {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: var(--ui-gap-row);
+}
+
+.wp-hud .wp-hud-phone.ui-prim-icon-btn {
+  width: var(--ui-hud-btn-h);
+  height: var(--ui-hud-btn-h);
+  min-width: var(--ui-hud-btn-h);
+  min-height: var(--ui-hud-btn-h);
+  flex: 0 0 auto;
+  border-radius: var(--ui-radius-phone);
+  box-shadow: var(--ui-shadow-hud);
+  color: var(--ui-text-hud);
 }
 
 .wp-scene {
   position: relative;
   flex: 1;
   min-height: 0;
-  border-radius: var(--ui-radius-card);
-  overflow: hidden;
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  box-shadow: var(--ui-shadow-card);
+  background: transparent;
 }
 
 .wp-hotspot {

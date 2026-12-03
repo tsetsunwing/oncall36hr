@@ -140,6 +140,8 @@ export interface MonitorPanelProps {
   monitor: MonitorView;
   /** 再量一次 NIBP。畫面讀數由 engine 嘅上次袖帶決定。 */
   onMeasureNibp?: () => void;
+  /** 床號顯示。遊戲沿用 patient.bed；預覽可傳 A5 呢類區號。 */
+  bedLabel?: string;
 }
 
 function OptionalTile({ kind, bp }: { kind: OptionalWave; bp: VitalReadout | null }) {
@@ -179,7 +181,7 @@ function OptionalTile({ kind, bp }: { kind: OptionalWave; bp: VitalReadout | nul
   );
 }
 
-export function MonitorPanel({ patient, monitor, onMeasureNibp }: MonitorPanelProps) {
+export function MonitorPanel({ patient, monitor, onMeasureNibp, bedLabel }: MonitorPanelProps) {
   const m = ui.game.monitor;
   const [seenBed, setSeenBed] = useState(patient.bed);
   const [lead, setLead] = useState<EcgLead>('II');
@@ -224,7 +226,7 @@ export function MonitorPanel({ patient, monitor, onMeasureNibp }: MonitorPanelPr
     >
       <header className="monitor-head">
         <h2 id="monitor-heading" className="monitor-title">
-          Bed {patient.bed} · {patient.name}
+          Bed {bedLabel ?? String(patient.bed)} · {patient.name}
           <span className="monitor-sub">
             {patient.age}
             {patient.sex} · {patient.complaint}

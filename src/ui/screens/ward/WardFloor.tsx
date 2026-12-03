@@ -4,11 +4,39 @@ import {
   floorArt,
   landmarksFor,
   mewsTone,
-  previewAsset,
   type LandmarkId,
   type ShiftId,
   type ZoneId,
 } from '@/ui/mock/clinicalMock';
+
+/** Figma 床圖示約 34px，座標係左上角。按鈕中心對準圖示中心。 */
+const BED_ICON_X = (17 / 1920) * 100;
+const BED_ICON_Y = (17 / 1080) * 100;
+
+/**
+ * 地標座標係膠囊左上角。膠囊高 30px，寬度按標籤：
+ * 茶水間約 112px、休息室約 100px、洗手間約 94px。
+ */
+const LANDMARK_HALF_X: Record<LandmarkId, number> = {
+  pantry: 56,
+  rest: 50,
+  wc: 47,
+};
+const LANDMARK_HALF_Y = (15 / 1080) * 100;
+
+function pinStyle(x: number, y: number): { left: string; top: string } {
+  return {
+    left: `${String(x + BED_ICON_X)}%`,
+    top: `${String(y + BED_ICON_Y)}%`,
+  };
+}
+
+function landmarkStyle(id: LandmarkId, x: number, y: number): { left: string; top: string } {
+  return {
+    left: `${String(x + (LANDMARK_HALF_X[id] / 1920) * 100)}%`,
+    top: `${String(y + LANDMARK_HALF_Y)}%`,
+  };
+}
 
 export function WardFloor({
   zone,
@@ -23,18 +51,9 @@ export function WardFloor({
 }) {
   const art = floorArt(zone, shift);
   return (
-    <div
-      className="wp-scene"
-      data-testid="ward-floor"
-      data-art={art}
-      style={{ backgroundImage: `url("${previewAsset(art)}")` }}
-    >
+    <div className="wp-scene" data-testid="ward-floor" data-art={art}>
       {bedsFor(zone).map((bed) => (
-        <div
-          key={bed.id}
-          className="wp-hotspot"
-          style={{ left: `${String(bed.x)}%`, top: `${String(bed.y)}%` }}
-        >
+        <div key={bed.id} className="wp-hotspot" style={pinStyle(bed.x, bed.y)}>
           <Button
             variant="hud"
             size="lg"
@@ -53,11 +72,7 @@ export function WardFloor({
         </div>
       ))}
       {landmarksFor(zone).map((pin) => (
-        <div
-          key={pin.id}
-          className="wp-hotspot"
-          style={{ left: `${String(pin.x)}%`, top: `${String(pin.y)}%` }}
-        >
+        <div key={pin.id} className="wp-hotspot" style={landmarkStyle(pin.id, pin.x, pin.y)}>
           <Button
             variant="hud"
             size="lg"

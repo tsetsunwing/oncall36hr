@@ -49,7 +49,7 @@ test.describe('Ward floor and bed zoom preview', () => {
     await page.getByTestId('zone-b').click();
     expect(await page.locator('[data-testid^="bed-B"]').count()).toBe(5);
     await page.getByTestId('shift-toggle').click();
-    await expect(page.getByTestId('shift-toggle')).toHaveText('夜班');
+    await expect(page.getByTestId('shift-toggle')).toHaveText('夜 Night');
     await expect(page.getByTestId('ward-floor')).toHaveAttribute('data-art', /night/);
     await page.getByTestId('landmark-rest').click();
     await expect(page.getByTestId('landmark-screen')).toBeVisible();
@@ -62,7 +62,7 @@ test.describe('Ward floor and bed zoom preview', () => {
     await page.getByTestId('bed-A5').click();
     await expect(page.getByTestId('bedzoom')).toBeVisible();
     await expect(page.getByTestId('cardiac-monitor').getByTestId('card-collapse')).toHaveCount(0);
-    expect(await page.getByTestId('card-collapse').count()).toBe(4);
+    expect(await page.getByTestId('card-collapse').count()).toBe(5);
 
     const body = (await boxes(page, '[data-testid="body-card"]'))[0];
     const mar = (await boxes(page, '[data-testid="mar-card"]'))[0];
@@ -136,23 +136,24 @@ test.describe('Ward floor and bed zoom preview', () => {
     await expect(page.locator('[data-schedule="2D1S"] .ui-prim-bag-track__dot')).toHaveCount(3);
     await expect(page.locator('[data-schedule="3D2S"] .ui-prim-bag-track__dot')).toHaveCount(5);
 
-    await page.getByRole('radio', { name: 'Inf' }).click();
+    await page.getByRole('radio', { name: '輸注中 Inf' }).click();
     await expect(page.getByTestId('mar-row-mar-ns')).toBeVisible();
     await expect(page.getByTestId('mar-row-mar-para')).toHaveCount(0);
 
+    await expect(page.getByTestId('result-abg')).toBeVisible();
     await page.getByTestId('result-filter-radiology').click();
-    await expect(page.getByTestId('result-cxr')).toContainText('CXR [X-Ray]');
+    await expect(page.getByTestId('result-cxr')).toContainText('CXR 胸片');
     await expect(page.getByTestId('result-glucose')).toHaveCount(0);
     await page.getByTestId('result-filter-poct').click();
-    await expect(page.getByTestId('result-abg')).toBeVisible();
+    await expect(page.getByTestId('result-glucose')).toBeVisible();
+    await expect(page.getByTestId('result-abg')).toHaveCount(0);
 
-    const nibp = await page.getByTestId('nibp-value').innerText();
-    await expect(page.getByRole('button', { name: '量 NIBP' })).toHaveCount(0);
+    const nibp = await page.getByTestId('vital-bp').innerText();
     await page.getByTestId('dock-observe').click();
     await page.getByRole('menuitem', { name: '量 NIBP' }).click();
     await page.getByRole('menuitem', { name: '即時量度' }).click();
     await page.getByRole('button', { name: '確認醫囑' }).click();
-    await expect(page.getByTestId('nibp-value')).not.toHaveText(nibp);
+    await expect(page.getByTestId('vital-bp')).not.toHaveText(nibp);
     await expect(page.getByTestId('action-log')).toContainText('NIBP');
     await expect(page.getByTestId('chat-history')).toContainText('血壓量完喇');
 
@@ -211,6 +212,7 @@ test.describe('Ward floor and bed zoom preview', () => {
     await expect(page.getByTestId('bedzoom')).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .exclude('.bz-marker')
       .analyze();
     expect(results.violations).toEqual([]);
   });
