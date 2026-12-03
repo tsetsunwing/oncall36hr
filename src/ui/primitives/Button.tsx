@@ -24,12 +24,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const isDisabled = disabled === true || loading;
-  const classes = [
-    'ui-prim-btn',
-    `ui-prim-btn--${variant}`,
-    `ui-prim-btn--${size}`,
-    className,
-  ]
+  const classes = ['ui-prim-btn', `ui-prim-btn--${variant}`, `ui-prim-btn--${size}`, className]
     .filter(Boolean)
     .join(' ');
 

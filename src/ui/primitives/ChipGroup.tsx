@@ -40,7 +40,11 @@ export function ChipGroup({
   );
 
   return (
-    <div className="ui-prim-chip-group" role={multi ? 'group' : 'radiogroup'} aria-label={ariaLabel}>
+    <div
+      className="ui-prim-chip-group"
+      role={multi ? 'group' : 'radiogroup'}
+      aria-label={ariaLabel}
+    >
       {options.map((opt) => (
         <Chip
           key={opt.value}

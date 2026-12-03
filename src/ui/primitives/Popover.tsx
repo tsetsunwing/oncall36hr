@@ -1,4 +1,12 @@
-import { cloneElement, isValidElement, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useClickOutside, useEscapeDismiss } from './hooks';
 import { type PrimitiveHTMLProps } from './types';
 
@@ -34,7 +42,7 @@ export function Popover({
   useClickOutside(wrapRef, open, () => setOpen(false));
   useEscapeDismiss(open, () => setOpen(false));
 
-  const triggerNode = isValidElement(trigger) ?
+  const triggerNode = isValidElement(trigger) ? (
     cloneElement(
       trigger as ReactElement<{
         onClick?: (e: React.MouseEvent) => void;
@@ -43,18 +51,24 @@ export function Popover({
       }>,
       {
         onClick: (e: React.MouseEvent) => {
-          (trigger as ReactElement<{ onClick?: (ev: React.MouseEvent) => void }>).props.onClick?.(e);
+          (trigger as ReactElement<{ onClick?: (ev: React.MouseEvent) => void }>).props.onClick?.(
+            e,
+          );
           if (!e.defaultPrevented) setOpen(!open);
         },
         'aria-expanded': open,
         'aria-controls': panelId,
       },
     )
-    : (
-      <button type="button" className="ui-prim-btn ui-prim-btn--secondary ui-prim-btn--md" onClick={() => setOpen(!open)}>
-        {trigger}
-      </button>
-    );
+  ) : (
+    <button
+      type="button"
+      className="ui-prim-btn ui-prim-btn--secondary ui-prim-btn--md"
+      onClick={() => setOpen(!open)}
+    >
+      {trigger}
+    </button>
+  );
 
   return (
     <div

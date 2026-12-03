@@ -75,7 +75,8 @@ export function UiKitPage() {
       <header className="ui-kit-page__header">
         <h1 className="ui-kit-page__title">Layout G UI 元件庫 · UI Kit</h1>
         <p className="ui-kit-page__intro">
-          共 15 組標準 primitives（繁體中文 + 標準英文醫學縮寫）。供 Eric 視覺確認同 Playwright／axe 回歸。
+          共 15 組標準 primitives（繁體中文 + 標準英文醫學縮寫）。供 Eric 視覺確認同 Playwright／axe
+          回歸。
         </p>
       </header>
 
@@ -161,7 +162,12 @@ export function UiKitPage() {
       </Section>
 
       <Section id="text-input" title="6. TextInput & TextArea">
-        <TextInput label="預設輸入" placeholder="病房備註" value="" onValueChange={() => undefined} />
+        <TextInput
+          label="預設輸入"
+          placeholder="病房備註"
+          value=""
+          onValueChange={() => undefined}
+        />
         <TextInput variant="search" aria-label="搜尋" value={search} onValueChange={setSearch} />
         <TextInput
           variant="composer"
@@ -349,7 +355,8 @@ export function UiKitPage() {
 
       <Section id="bedzoom-gallery" title="Bed Zoom 8-Image Reference Gallery">
         <p className="ui-kit-page__intro">
-          以下為 <code>public/demo/layout-g/bedzoom-1..8.jpg</code>；請 Eric 對照 sex × ageGroup 對應。
+          以下為 <code>public/demo/layout-g/bedzoom-1..8.jpg</code>；請 Eric 對照 sex × ageGroup
+          對應。
         </p>
         <div className="ui-kit-gallery">
           {BEDZOOM_FILES.map((file) => (

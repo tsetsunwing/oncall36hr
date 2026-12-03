@@ -8,14 +8,7 @@ export type IconButtonVariant = 'surface' | 'ghost' | 'danger';
 export type ChipKind = 'toggle' | 'action' | 'quick-reply';
 
 export type BadgeTone =
-  | 'neutral'
-  | 'info'
-  | 'warn'
-  | 'danger'
-  | 'success'
-  | 'mews-low'
-  | 'mews-mid'
-  | 'mews-high';
+  'neutral' | 'info' | 'warn' | 'danger' | 'success' | 'mews-low' | 'mews-mid' | 'mews-high';
 
 export type RouteCode = 'PO' | 'IV' | 'IVF' | 'IM' | 'SC' | 'NEB' | 'SL';
 

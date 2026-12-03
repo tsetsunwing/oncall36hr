@@ -1,6 +1,8 @@
 import { type ChipKind, type PrimitiveHTMLProps } from './types';
 
-export interface ChipProps extends PrimitiveHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>> {
+export interface ChipProps extends PrimitiveHTMLProps<
+  React.ButtonHTMLAttributes<HTMLButtonElement>
+> {
   kind?: ChipKind;
   selected?: boolean;
   children: React.ReactNode;

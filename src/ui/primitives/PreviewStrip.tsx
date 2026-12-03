@@ -2,7 +2,9 @@ import { Badge, type BadgeVariant } from './Badge';
 import { type RouteCode } from './types';
 import { type PrimitiveHTMLProps } from './types';
 
-export interface PreviewStripProps extends PrimitiveHTMLProps<React.HTMLAttributes<HTMLDivElement>> {
+export interface PreviewStripProps extends PrimitiveHTMLProps<
+  React.HTMLAttributes<HTMLDivElement>
+> {
   route?: RouteCode;
   doseLine: string;
   label?: string;
@@ -15,9 +17,7 @@ export function PreviewStrip({
   className,
   ...rest
 }: PreviewStripProps) {
-  const routeBadge: BadgeVariant | undefined = route
-    ? { kind: 'route', route }
-    : undefined;
+  const routeBadge: BadgeVariant | undefined = route ? { kind: 'route', route } : undefined;
 
   return (
     <div

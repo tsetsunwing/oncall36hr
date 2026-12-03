@@ -52,9 +52,7 @@ export function Select({
         onChange={(e) => onChange(e.target.value)}
         {...rest}
       >
-        {placeholder !== undefined ? (
-          <option value="">{placeholder}</option>
-        ) : null}
+        {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
         {options.map((opt) => (
           <option key={opt.value} value={opt.value} disabled={opt.disabled}>
             {displayLabel(opt.label, maskParenthetical)}

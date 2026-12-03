@@ -2,7 +2,9 @@ import { type BagTrackState, type PrimitiveHTMLProps, type ProgressMeterVariant 
 
 export type BagScheduleCode = string;
 
-export interface ProgressMeterProps extends PrimitiveHTMLProps<React.HTMLAttributes<HTMLDivElement>> {
+export interface ProgressMeterProps extends PrimitiveHTMLProps<
+  React.HTMLAttributes<HTMLDivElement>
+> {
   variant?: ProgressMeterVariant;
   /** 0–100 for bar variant */
   value?: number;
@@ -48,7 +50,9 @@ export function ProgressMeter({
     const bags = expandSchedule(schedule);
     const states =
       bagStates ??
-      bags.map((_, i) => (i === 0 ? 'done' : i === 1 ? 'infusing' : 'pending') satisfies BagTrackState);
+      bags.map(
+        (_, i) => (i === 0 ? 'done' : i === 1 ? 'infusing' : 'pending') satisfies BagTrackState,
+      );
 
     const nodes: React.ReactNode[] = [];
     bags.forEach((kind, index) => {
@@ -91,7 +95,12 @@ export function ProgressMeter({
   return (
     <div className={['ui-prim-progress', className].filter(Boolean).join(' ')} {...rest}>
       {label ? <div className="ui-prim-field__label">{label}</div> : null}
-      <progress className="ui-prim-progress__native" value={pct} max={100} aria-label={label ?? '進度'} />
+      <progress
+        className="ui-prim-progress__native"
+        value={pct}
+        max={100}
+        aria-label={label ?? '進度'}
+      />
     </div>
   );
 }

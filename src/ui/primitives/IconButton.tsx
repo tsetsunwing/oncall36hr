@@ -33,13 +33,7 @@ export function IconButton({
     .join(' ');
 
   return (
-    <button
-      type={type}
-      className={classes}
-      aria-label={ariaLabel}
-      title={ariaLabel}
-      {...rest}
-    >
+    <button type={type} className={classes} aria-label={ariaLabel} title={ariaLabel} {...rest}>
       <Icon size={compact || size === 'sm' ? 14 : 16} strokeWidth={2} aria-hidden="true" />
     </button>
   );

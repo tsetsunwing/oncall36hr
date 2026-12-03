@@ -47,8 +47,18 @@ export function Stepper({
   );
 
   return (
-    <div className={['ui-prim-stepper', className].filter(Boolean).join(' ')} aria-label={ariaLabel} {...rest}>
-      <IconButton icon={Minus} aria-label="減少" variant="ghost" compact onClick={() => bump(-step)} />
+    <div
+      className={['ui-prim-stepper', className].filter(Boolean).join(' ')}
+      aria-label={ariaLabel}
+      {...rest}
+    >
+      <IconButton
+        icon={Minus}
+        aria-label="減少"
+        variant="ghost"
+        compact
+        onClick={() => bump(-step)}
+      />
       <input
         className="ui-prim-stepper__value"
         type="number"
@@ -73,9 +83,20 @@ export function Stepper({
         }}
       />
       {unit ? <span className="ui-prim-chip ui-prim-chip--selected">{unit}</span> : null}
-      <IconButton icon={Plus} aria-label="增加" variant="ghost" compact onClick={() => bump(step)} />
+      <IconButton
+        icon={Plus}
+        aria-label="增加"
+        variant="ghost"
+        compact
+        onClick={() => bump(step)}
+      />
       {presets?.map((p) => (
-        <Chip key={p.value} kind="toggle" selected={value === p.value} onClick={() => onChange(p.value)}>
+        <Chip
+          key={p.value}
+          kind="toggle"
+          selected={value === p.value}
+          onClick={() => onChange(p.value)}
+        >
           {p.label}
         </Chip>
       ))}

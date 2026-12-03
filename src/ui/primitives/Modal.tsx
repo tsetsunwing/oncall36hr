@@ -46,7 +46,13 @@ export function Modal({
         <Card
           variant="solid"
           headerAction={
-            <IconButton icon={X} aria-label="關閉對話框" variant="ghost" compact onClick={onClose} />
+            <IconButton
+              icon={X}
+              aria-label="關閉對話框"
+              variant="ghost"
+              compact
+              onClick={onClose}
+            />
           }
         >
           <div className="ui-prim-card__header">

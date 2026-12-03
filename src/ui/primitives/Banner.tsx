@@ -27,7 +27,12 @@ export function Banner({ tone, children, actions, onDismiss, className, ...rest 
       {actions && actions.length > 0 ? (
         <div className="ui-prim-banner__actions">
           {actions.map((a) => (
-            <Button key={a.label} size="sm" variant={tone === 'critical' ? 'hud' : 'secondary'} onClick={a.onClick}>
+            <Button
+              key={a.label}
+              size="sm"
+              variant={tone === 'critical' ? 'hud' : 'secondary'}
+              onClick={a.onClick}
+            >
               {a.label}
             </Button>
           ))}
