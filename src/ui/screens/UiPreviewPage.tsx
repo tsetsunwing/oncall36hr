@@ -10,10 +10,13 @@ import {
   applySelfCare,
   categoryLabel,
   clockFor,
+  floorArt,
+  landmarkArt,
   nextNibp,
   nurseReply,
   orderToMar,
   patientFor,
+  previewAsset,
   type ChatLine,
   type LandmarkId,
   type LogEntry,
@@ -99,6 +102,13 @@ export function UiPreviewPage() {
     ]);
   };
 
+  const sceneArt =
+    view.name === 'floor'
+      ? floorArt(zone, shift)
+      : view.name === 'landmark'
+        ? landmarkArt(view.id, shift)
+        : patientFor(view.bedId).art;
+
   return (
     <div className="ui-preview ui-prim-scope" data-testid="ui-preview">
       {narrow ? (
@@ -112,47 +122,64 @@ export function UiPreviewPage() {
         </Banner>
       ) : null}
       <div className="ui-preview__stage">
-        <TopHud
-          shift={shift}
-          needs={needs}
-          speed={speed}
-          onSpeed={setSpeed}
-          onSave={() => setSaved(true)}
-          onBack={() => setView({ name: 'floor' })}
-          backDisabled={view.name === 'floor'}
-          onPhone={() => setPhone(true)}
-          zone={zone}
-          onZone={setZone}
-          onShift={setShift}
-          showFloorToggles={view.name !== 'bed'}
-        />
-        {view.name === 'floor' ? (
-          <WardFloor
+        <div
+          className="ui-preview__scene"
+          data-testid="scene-art"
+          data-art={sceneArt}
+          style={{ backgroundImage: `url("${previewAsset(sceneArt)}")` }}
+        >
+          <TopHud
+            shift={shift}
+            needs={needs}
+            speed={speed}
+            onSpeed={setSpeed}
+            onSave={() => setSaved(true)}
+            onBack={() => setView({ name: 'floor' })}
+            backDisabled={view.name === 'floor'}
+            onPhone={() => setPhone(true)}
             zone={zone}
-            shift={shift}
-            onBed={(bedId) => setView({ name: 'bed', bedId })}
-            onLandmark={(id) => setView({ name: 'landmark', id })}
+            onZone={setZone}
+            onShift={setShift}
+            showFloorToggles={view.name !== 'bed'}
           />
-        ) : null}
-        {view.name === 'landmark' ? (
-          <LandmarkView
-            id={view.id}
-            shift={shift}
-            onAction={(actionId) => setNeeds((current) => applySelfCare(current, actionId))}
-          />
-        ) : null}
-        {view.name === 'bed' ? (
-          <BedZoom
-            patient={patientFor(view.bedId)}
-            mar={mar}
-            results={INITIAL_RESULTS}
-            log={log}
-            chat={chat}
-            nibp={nibp}
-            onSubmit={submit}
-            onChat={sendChat}
-          />
-        ) : null}
+          {view.name === 'floor' ? (
+            <WardFloor
+              zone={zone}
+              shift={shift}
+              onBed={(bedId) => setView({ name: 'bed', bedId })}
+              onLandmark={(id) => setView({ name: 'landmark', id })}
+            />
+          ) : null}
+          {view.name === 'landmark' ? (
+            <LandmarkView
+              id={view.id}
+              shift={shift}
+              onAction={(actionId) => setNeeds((current) => applySelfCare(current, actionId))}
+            />
+          ) : null}
+          {view.name === 'bed' ? (
+            <BedZoom
+              patient={patientFor(view.bedId)}
+              mar={mar}
+              results={INITIAL_RESULTS}
+              log={log}
+              chat={chat}
+              nibp={nibp}
+              onSubmit={submit}
+              onChat={sendChat}
+              onMeasureNibp={() =>
+                submit({
+                  category: 'nibp',
+                  summary: '量 NIBP',
+                  drug: 'NIBP',
+                  doseLine: 'cuff',
+                  route: 'NOTE',
+                  section: 'given',
+                })
+              }
+            />
+          ) : null}
+        </div>
       </div>
       {phone ? <PhoneOverlay onClose={() => setPhone(false)} /> : null}
     </div>

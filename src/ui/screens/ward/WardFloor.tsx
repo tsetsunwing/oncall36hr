@@ -4,7 +4,6 @@ import {
   floorArt,
   landmarksFor,
   mewsTone,
-  previewAsset,
   type LandmarkId,
   type ShiftId,
   type ZoneId,
@@ -23,12 +22,7 @@ export function WardFloor({
 }) {
   const art = floorArt(zone, shift);
   return (
-    <div
-      className="wp-scene"
-      data-testid="ward-floor"
-      data-art={art}
-      style={{ backgroundImage: `url("${previewAsset(art)}")` }}
-    >
+    <div className="wp-scene" data-testid="ward-floor" data-art={art}>
       {bedsFor(zone).map((bed) => (
         <div
           key={bed.id}

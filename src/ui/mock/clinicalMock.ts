@@ -154,7 +154,7 @@ export interface PhoneMessage {
 
 export const INITIAL_NEEDS: Needs = { energy: 62, hunger: 41, bladder: 28 };
 
-export const INITIAL_NIBP: NibpReading = { sys: 128, dia: 76 };
+export const INITIAL_NIBP: NibpReading = { sys: 132, dia: 81 };
 
 export function clockFor(shift: ShiftId): string {
   return shift === 'day' ? '08:42' : '01:52';
@@ -755,21 +755,27 @@ export function phoneReply(name: string): string {
   return `收到，${name} 睇緊。你講嘅我記住咗。`;
 }
 
+/**
+ * 標記中心係身體輪廓嘅百分比，對齊 `src/view/bodyDiagram.ts` 嘅 SPOT。
+ * Drain 冇固定 SPOT；中心取 Figma 03e body card（42:497）左腹位置。
+ * 玩家的左＝圖的右。
+ */
 export const BODY_MARKERS: {
   id: string;
   label: string;
   x: number;
   y: number;
-  tone: 'iv' | 'warn' | 'info';
+  tone: 'iv' | 'oxygen' | 'line' | 'tube' | 'art';
 }[] = [
-  { id: 'nrbm', label: 'NRBM', x: 47, y: 8, tone: 'info' },
-  { id: 'ng', label: 'NG', x: 62, y: 16, tone: 'info' },
-  { id: 'cvc', label: 'CVC', x: 48, y: 22, tone: 'iv' },
-  { id: 'chest', label: 'Chest tube', x: 34, y: 32, tone: 'warn' },
-  { id: 'iv', label: 'IV', x: 30, y: 42, tone: 'iv' },
-  { id: 'drain', label: 'Drain', x: 58, y: 40, tone: 'warn' },
-  { id: 'art', label: 'Arterial line', x: 66, y: 46, tone: 'warn' },
-  { id: 'foley', label: 'Foley', x: 48, y: 54, tone: 'info' },
+  { id: 'nrbm', label: 'NRBM', x: 47, y: 5, tone: 'oxygen' },
+  { id: 'ng', label: 'NG', x: 68, y: 14, tone: 'line' },
+  { id: 'cvc', label: 'CVC', x: 47, y: 18, tone: 'iv' },
+  { id: 'chest', label: 'Chest tube', x: 31, y: 30, tone: 'tube' },
+  { id: 'iv', label: 'IV', x: 17, y: 41, tone: 'iv' },
+  { id: 'art', label: 'Arterial line', x: 77, y: 44, tone: 'art' },
+  { id: 'foley', label: 'Foley', x: 47, y: 52, tone: 'line' },
+  { id: 'drain', label: 'Drain', x: 62, y: 39, tone: 'tube' },
+  { id: 'io', label: 'IO', x: 38, y: 72, tone: 'iv' },
 ];
 
 export const SPEEDS: SpeedId[] = ['00', '1x', '2x', '4x'];

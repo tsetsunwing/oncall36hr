@@ -67,11 +67,21 @@ describe('UiPreviewPage', () => {
       screen.getByTestId('cardiac-monitor').querySelector('[data-testid="card-collapse"]'),
     ).toBeNull();
     expect(screen.getAllByTestId('card-collapse').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByTestId('monitor')).toBeInTheDocument();
+    expect(screen.getByTestId('cardiac-monitor')).toContainElement(screen.getByTestId('monitor'));
     expect(screen.getByTestId('marker-iv')).toHaveTextContent('IV');
+    expect(screen.getByTestId('marker-iv')).toHaveStyle({ left: '17%', top: '41%' });
     expect(screen.getByTestId('marker-cvc')).toHaveTextContent('CVC');
+    expect(screen.getByTestId('marker-cvc')).toHaveStyle({ left: '47%', top: '18%' });
     expect(screen.getByTestId('marker-chest')).toHaveTextContent('Chest tube');
     expect(screen.getByTestId('marker-art')).toHaveTextContent('Arterial line');
+    expect(screen.getByTestId('marker-art')).toHaveStyle({ left: '77%', top: '44%' });
+    expect(screen.getByTestId('marker-io')).toHaveTextContent('IO');
+    expect(screen.getByTestId('marker-nrbm')).toHaveStyle({ left: '47%', top: '5%' });
     expect(screen.queryByText('神經與疼痛')).not.toBeInTheDocument();
+    expect(screen.getByTestId('neuro-pupils')).toHaveTextContent(
+      '左 L 3mm 靈敏 Brisk · 右 R 3mm 靈敏 Brisk',
+    );
 
     const dots2 = document.querySelectorAll('[data-schedule="2D1S"] .ui-prim-bag-track__dot');
     const dots3 = document.querySelectorAll('[data-schedule="3D2S"] .ui-prim-bag-track__dot');
@@ -89,13 +99,9 @@ describe('UiPreviewPage', () => {
     await user.click(screen.getByTestId('result-filter-radiology'));
     expect(screen.getByTestId('result-cxr')).toHaveTextContent('CXR [X-Ray]');
 
-    const beforeNibp = screen.getByTestId('nibp-value').textContent;
-    expect(screen.queryByLabelText('量 NIBP')).not.toBeInTheDocument();
-    await user.click(screen.getByTestId('dock-observe'));
-    await user.click(screen.getByRole('menuitem', { name: '量 NIBP' }));
-    await user.click(screen.getByRole('menuitem', { name: '即時量度' }));
-    await user.click(screen.getByRole('button', { name: '確認醫囑' }));
-    expect(screen.getByTestId('nibp-value').textContent).not.toBe(beforeNibp);
+    const beforeNibp = screen.getByTestId('vital-bp').textContent;
+    await user.click(screen.getByTestId('measure-nibp'));
+    expect(screen.getByTestId('vital-bp').textContent).not.toBe(beforeNibp);
     expect(screen.getByTestId('action-log')).toHaveTextContent('NIBP');
     expect(screen.getByTestId('chat-history')).toHaveTextContent('血壓量完喇');
 
@@ -113,7 +119,7 @@ describe('UiPreviewPage', () => {
     expect(screen.getByTestId('mar-card')).toHaveTextContent('Oxygen NC');
     expect(screen.getAllByTestId('chat-line').length).toBeLessThanOrEqual(6);
 
-    await user.click(screen.getByRole('button', { name: '更新 Pain' }));
+    await user.click(screen.getByRole('button', { name: '更新 疼痛 Pain' }));
     expect(screen.getByTestId('neuro-pain')).toHaveTextContent('3/10');
 
     await user.click(screen.getByTestId('hud-back'));

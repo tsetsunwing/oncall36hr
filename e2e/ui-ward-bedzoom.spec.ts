@@ -146,13 +146,9 @@ test.describe('Ward floor and bed zoom preview', () => {
     await page.getByTestId('result-filter-poct').click();
     await expect(page.getByTestId('result-abg')).toBeVisible();
 
-    const nibp = await page.getByTestId('nibp-value').innerText();
-    await expect(page.getByRole('button', { name: '量 NIBP' })).toHaveCount(0);
-    await page.getByTestId('dock-observe').click();
-    await page.getByRole('menuitem', { name: '量 NIBP' }).click();
-    await page.getByRole('menuitem', { name: '即時量度' }).click();
-    await page.getByRole('button', { name: '確認醫囑' }).click();
-    await expect(page.getByTestId('nibp-value')).not.toHaveText(nibp);
+    const nibp = await page.getByTestId('vital-bp').innerText();
+    await page.getByTestId('measure-nibp').click();
+    await expect(page.getByTestId('vital-bp')).not.toHaveText(nibp);
     await expect(page.getByTestId('action-log')).toContainText('NIBP');
     await expect(page.getByTestId('chat-history')).toContainText('血壓量完喇');
 
