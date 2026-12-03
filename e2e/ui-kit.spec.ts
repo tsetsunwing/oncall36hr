@@ -52,7 +52,31 @@ test.describe('UI Kit route', () => {
       expect(box.height).toBeLessThanOrEqual(32.5);
     }
 
-    // ChipOverflow + Stepper row alignment
+    // ChipOverflow — chip vs compact select height match
+    const overflowChip = page
+      .locator('[data-testid="ui-kit-chip-overflow-demo"] .ui-prim-chip')
+      .first();
+    const overflowSelect = page.locator(
+      '[data-testid="ui-kit-chip-overflow-demo"] .ui-prim-select--compact',
+    );
+    const hChip = (await overflowChip.boundingBox())?.height ?? 0;
+    const hSelect = (await overflowSelect.boundingBox())?.height ?? 0;
+    expect(Math.abs(hChip - hSelect)).toBeLessThanOrEqual(1);
+
+    // Button sm / md / lg heights
+    const btnSm = await page.getByRole('button', { name: '小型' }).boundingBox();
+    const btnMd = await page.getByRole('button', { name: '確認醫囑' }).boundingBox();
+    const btnLg = await page.getByRole('button', { name: '載入中…' }).boundingBox();
+    expect(btnSm?.height ?? 0).toBeCloseTo(28, 0);
+    expect(btnMd?.height ?? 0).toBeCloseTo(36, 0);
+    expect(btnLg?.height ?? 0).toBeCloseTo(46, 0);
+    if (btnSm && btnMd && btnLg) {
+      expect(Math.abs(btnSm.height - 28)).toBeLessThanOrEqual(2);
+      expect(Math.abs(btnMd.height - 36)).toBeLessThanOrEqual(2);
+      expect(Math.abs(btnLg.height - 46)).toBeLessThanOrEqual(2);
+    }
+
+    // Stepper row alignment
     const chipRow = await boxHeights(
       page,
       '[data-testid="ui-kit-chip-overflow-demo"] .ui-prim-chip, [data-testid="ui-kit-chip-overflow-demo"] .ui-prim-select',

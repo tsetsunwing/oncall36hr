@@ -15,15 +15,19 @@
   box-sizing: border-box;
 }
 
-/* Isolate primitives from legacy global button/select rules */
-.ui-prim-scope .ui-prim-btn,
-.ui-prim-scope .ui-prim-icon-btn,
-.ui-prim-scope .ui-prim-chip,
-.ui-prim-scope .ui-prim-tab,
-.ui-prim-scope .ui-prim-cascade__item,
-.ui-prim-scope .ui-prim-list-row--interactive {
-  min-height: 0;
+/* Isolate primitives from legacy global rules — :where keeps chip/button heights */
+:where(.ui-prim-scope) .ui-prim-icon-btn,
+:where(.ui-prim-scope) .ui-prim-tab,
+:where(.ui-prim-scope) .ui-prim-cascade__item,
+:where(.ui-prim-scope) .ui-prim-list-row--interactive,
+:where(.ui-prim-scope) .ui-prim-btn {
   font-family: inherit;
+}
+:where(.ui-prim-scope) .ui-prim-icon-btn,
+:where(.ui-prim-scope) .ui-prim-tab,
+:where(.ui-prim-scope) .ui-prim-cascade__item,
+:where(.ui-prim-scope) .ui-prim-list-row--interactive {
+  min-height: 0;
 }
 
 /* Button */
@@ -177,6 +181,11 @@
   border-color: var(--ui-teal-border);
   color: var(--ui-text-strong);
   font-weight: var(--ui-fw-semibold);
+}
+.ui-prim-chip--selected:hover:not(:disabled) {
+  background: var(--ui-teal-soft);
+  border-color: var(--ui-teal);
+  filter: brightness(1.03);
 }
 .ui-prim-chip--unit {
   cursor: default;
@@ -417,6 +426,17 @@
   appearance: none;
   -webkit-appearance: none;
   line-height: 1.2;
+  padding-right: 16px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 8px) calc(50% + 1px),
+    calc(100% - 4px) calc(50% + 1px);
+  background-size:
+    4px 4px,
+    4px 4px;
+  background-repeat: no-repeat;
 }
 .ui-prim-select--compact .ui-prim-select__native {
   height: 22px;
@@ -555,6 +575,7 @@
 .ui-prim-cascade__item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   width: 100%;
   min-height: 28px;
   text-align: left;

@@ -49,9 +49,11 @@ export function Modal({
       }}
     >
       <ModalDialog titleId={titleId} ariaLabel={ariaLabel}>
-        <Card
-          variant="solid"
-          headerAction={
+        <Card variant="solid">
+          <div className="ui-prim-card__header">
+            <h2 id={titleId} className="ui-prim-card__title">
+              {title}
+            </h2>
             <IconButton
               icon={X}
               aria-label="關閉對話框"
@@ -59,12 +61,6 @@ export function Modal({
               compact
               onClick={onClose}
             />
-          }
-        >
-          <div className="ui-prim-card__header">
-            <h2 id={titleId} className="ui-prim-card__title">
-              {title}
-            </h2>
           </div>
           <div className="ui-prim-modal__body">{children}</div>
           {footerActions && footerActions.length > 0 ? (
