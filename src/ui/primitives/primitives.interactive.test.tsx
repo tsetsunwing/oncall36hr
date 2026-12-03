@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ensureLayoutGTokensInjected } from '@/demo/layout-g/applyTokens';
+import '@/ui/tokens/tokens.css';
 import { ChipGroup } from './ChipGroup';
 import { ChipOverflowSelect } from './ChipOverflowSelect';
 import { Modal } from './Modal';
@@ -11,8 +11,7 @@ import { Stepper } from './Stepper';
 import { Tabs } from './Tabs';
 
 function host(ui: React.ReactNode) {
-  ensureLayoutGTokensInjected();
-  return render(<div className="ui-kit-host ui-prim-scope">{ui}</div>);
+  return render(<div className="ui-prim-scope">{ui}</div>);
 }
 
 describe('Stepper', () => {
@@ -33,7 +32,7 @@ describe('Stepper', () => {
     expect(screen.getByRole('button', { name: '減少' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '增加' })).toBeEnabled();
     rerender(
-      <div className="ui-kit-host ui-prim-scope">
+      <div className="ui-prim-scope">
         <Stepper aria-label="邊界" value={10} onChange={vi.fn()} min={1} max={10} />
       </div>,
     );
@@ -97,7 +96,7 @@ describe('ProgressMeter bag-track', () => {
     expect(within(track).getAllByTitle(/·/)).toHaveLength(3);
 
     rerender(
-      <div className="ui-kit-host ui-prim-scope">
+      <div className="ui-prim-scope">
         <ProgressMeter variant="bag-track" schedule="3D2S" />
       </div>,
     );

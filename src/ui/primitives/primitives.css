@@ -99,7 +99,7 @@
   height: 14px;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  border-radius: 50%;
+  border-radius: var(--ui-radius-need);
   animation: ui-prim-spin 0.7s linear infinite;
 }
 @keyframes ui-prim-spin {
@@ -727,7 +727,7 @@
 .ui-prim-bag-track__dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: var(--ui-radius-need);
   border: 2px solid var(--ui-need-track);
   background: var(--ui-surface);
   flex-shrink: 0;
