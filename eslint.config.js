@@ -100,6 +100,47 @@ export default tseslint.config(
     ...tseslint.configs.disableTypeChecked,
   },
   {
+    /*
+     * Layout G 遷移邊界（見 AGENTS.md）：
+     * 必須用 src/ui/primitives，禁止原生控制項：
+     *   src/ui/screens、src/ui/layout-g、src/ui/shell、src/ui/overlays、src/ui/kit
+     * 元件實作本身可以用原生標籤：src/ui/primitives
+     * 未遷移、暫時放行：src/ui/pages、ward、game、shift、saves、components、frame，以及 src/ui/IconButton.tsx
+     */
+    files: [
+      'src/ui/screens/**/*.{ts,tsx}',
+      'src/ui/layout-g/**/*.{ts,tsx}',
+      'src/ui/shell/**/*.{ts,tsx}',
+      'src/ui/overlays/**/*.{ts,tsx}',
+      'src/ui/kit/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXOpeningElement[name.name="button"]',
+          message:
+            'Layout G 畫面禁止原生 <button>。請用 src/ui/primitives 嘅 Button 或 IconButton。舊畫面 src/ui/{pages,ward,game,shift,saves,components,frame} 仍豁免，見 AGENTS.md。',
+        },
+        {
+          selector: 'JSXOpeningElement[name.name="select"]',
+          message:
+            'Layout G 畫面禁止原生 <select>。請用 src/ui/primitives 嘅 Select 或 ChipOverflowSelect。舊畫面 src/ui/{pages,ward,game,shift,saves,components,frame} 仍豁免，見 AGENTS.md。',
+        },
+        {
+          selector: 'JSXOpeningElement[name.name="input"]',
+          message:
+            'Layout G 畫面禁止原生 <input>。請用 src/ui/primitives 嘅 TextInput、Stepper 或 Chip。舊畫面 src/ui/{pages,ward,game,shift,saves,components,frame} 仍豁免，見 AGENTS.md。',
+        },
+        {
+          selector: 'JSXOpeningElement[name.name="textarea"]',
+          message:
+            'Layout G 畫面禁止原生 <textarea>。請用 src/ui/primitives 嘅 TextArea。舊畫面 src/ui/{pages,ward,game,shift,saves,components,frame} 仍豁免，見 AGENTS.md。',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/engine/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.es2022 } },
     rules: {

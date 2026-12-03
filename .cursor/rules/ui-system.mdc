@@ -1,0 +1,18 @@
+---
+description: Layout G UI tokens, the 15 primitives, and the rules that stop ad-hoc controls.
+globs: src/**/*.{ts,tsx,css}
+alwaysApply: true
+---
+
+# Layout G UI
+
+Follow `AGENTS.md`. Player UI uses Layout G tokens and `src/ui/primitives`. `#/creator` stays on legacy `--accent` until a later migration.
+
+- Colors, type, radius, shadow, space, and z-index come from `src/ui/tokens/tokens.css`. New code uses `--ui-*` only. Never hardcode hex, rgb, hsl, font-size, or border-radius outside `src/ui/tokens/`.
+- Do not invent button, chip, badge, input, card, or popover classes. Compose the 15 primitives: Button, IconButton, Chip/ChipGroup/ChipOverflowSelect, Badge, Card, TextInput/TextArea, Select, Stepper, ListRow, Popover/CascadeMenu, Modal, Banner, Tabs/SegmentedControl, ProgressMeter (including multi-bag `O----O`), EmptyState/PreviewStrip.
+- A new interaction updates the primitive and `#/ui-kit` first.
+- Order forms: 3–4 common chips, `▾` for the rest, `[−][value][unit][+]` steppers. Never repeat an L2 device choice inside L3.
+- `src/ui/screens/**`, `src/ui/layout-g/**`, `src/ui/shell/**`, `src/ui/overlays/**`, and `src/ui/kit/**` must not use raw `<button>`, `<select>`, `<input>`, or `<textarea>`.
+- Legacy exemption until migrated: `src/ui/pages/**`, `src/ui/ward/**`, `src/ui/game/**`, `src/ui/shift/**`, `src/ui/saves/**`, `src/ui/components/**`, `src/ui/frame/**`, `src/ui/IconButton.tsx`.
+- `src/ui/primitives/**` cannot import engine, ai, view, storage, demo, app, or those feature folders. `src/ui/**` cannot import `src/demo/**`.
+- UI chrome is written Traditional Chinese plus English clinical terms. Character dialogue is Cantonese. Desktop/tablet 16:9 first; narrow portrait only gets a rotate hint.
