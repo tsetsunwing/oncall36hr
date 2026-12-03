@@ -1,0 +1,4 @@
+// fixture: {"target":"src/ui/primitives/__violation__.ts","eslint":null,"depcruise":"primitives-are-presentational"}
+import type { EngineBoundaryInfo } from '@/engine';
+
+export type V = EngineBoundaryInfo;

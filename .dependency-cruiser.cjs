@@ -47,6 +47,23 @@ module.exports = {
       to: { path: `${SRC}/(engine|ai|app)/` },
     },
     {
+      name: 'primitives-are-presentational',
+      severity: 'error',
+      comment:
+        'src/ui/primitives 係純展示葉：不可 import engine、ai、view、storage、demo、app，亦不可 import 功能資料夾（pages／ward／game／shift／saves／screens／layout-g／shell／overlays／kit／components／frame）。只可 import react、lucide-react、i18n、content、src/ui/tokens 同其他 primitives。',
+      from: { path: `${SRC}/ui/primitives/` },
+      to: {
+        path: `${SRC}/(engine|ai|view|storage|demo|app)/|${SRC}/ui/(pages|ward|game|shift|saves|screens|layout-g|shell|overlays|kit|components|frame)/`,
+      },
+    },
+    {
+      name: 'ui-no-demo',
+      severity: 'error',
+      comment: '正式 src/ui 不可 import src/demo。示範殼唔可以漏入玩家畫面。',
+      from: { path: `${SRC}/ui/` },
+      to: { path: `${SRC}/demo/` },
+    },
+    {
       name: 'view-no-ui-ai-app',
       severity: 'error',
       from: { path: `${SRC}/view/` },

@@ -1,0 +1,4 @@
+// fixture: {"target":"src/ui/primitives/__control__.ts","eslint":null,"depcruise":null}
+import tokens from '@/ui/tokens/tokens.json';
+
+export const teal = tokens.color.teal;

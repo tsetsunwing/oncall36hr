@@ -1,7 +1,7 @@
 /**
- * Layout G design tokens — Figma KvxouGZszS77hHkQgU329e
- * Values from Figma MCP get_design_context (see tokens.json).
- * get_variable_defs was empty; paints/radii/type taken from node CSS.
+ * Layout G demo styles — Figma KvxouGZszS77hHkQgU329e.
+ * Canonical paints live in src/ui/tokens/tokens.css. The .lg-demo block below
+ * still repeats legacy values so this demo shell keeps working on its own.
  */
 
 .layout-g-demo-host {

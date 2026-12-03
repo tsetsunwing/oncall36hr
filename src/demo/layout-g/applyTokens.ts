@@ -1,9 +1,9 @@
 /**
- * Bridge: tokens.json (Figma MCP extract) → CSS custom properties.
- * Layout G screens must consume these vars; do not hardcode paints in components.
+ * Bridge: src/ui/tokens/tokens.json → CSS custom properties on the demo shell.
+ * Canonical names live in tokens.css (--ui-*). These --g-* vars stay for the demo.
  */
 import type { CSSProperties } from 'react';
-import tokens from './tokens.json';
+import tokens from '@/ui/tokens/tokens.json';
 
 type CssVarMap = Record<`--${string}`, string>;
 
@@ -228,7 +228,7 @@ export function ensureLayoutGTokensInjected(): void {
   const body = Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v};`)
     .join('\n');
-  const css = `/* generated from src/demo/layout-g/tokens.json — do not hand-edit */\n.lg-demo,\n.layout-g-demo-host,\na.lg-entrance-link {\n${body}\n}\n`;
+  const css = `/* generated from src/ui/tokens/tokens.json — do not hand-edit */\n.lg-demo,\n.layout-g-demo-host,\na.lg-entrance-link {\n${body}\n}\n`;
   let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
   if (!el) {
     el = document.createElement('style');
