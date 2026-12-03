@@ -1,0 +1,4 @@
+// fixture: {"target":"src/ui/pages/__demo_import__.ts","eslint":null,"depcruise":"ui-no-demo"}
+import { ensureLayoutGTokensInjected } from '@/demo/layout-g/applyTokens';
+
+export const inject = ensureLayoutGTokensInjected;

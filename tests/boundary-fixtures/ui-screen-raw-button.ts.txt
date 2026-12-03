@@ -1,0 +1,4 @@
+// fixture: {"target":"src/ui/screens/__violation__.tsx","eslint":"no-restricted-syntax","depcruise":null}
+export function Violation() {
+  return <button type="button">開始</button>;
+}

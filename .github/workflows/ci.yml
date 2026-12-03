@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - name: Prettier
         run: npm run format:check
+      - name: Style tokens (no new hardcoded colors, font sizes, or radii)
+        run: npm run style:check
       - name: ESLint (includes engine bans on Math.random / Date / fetch)
         run: npm run lint
       - name: Typecheck

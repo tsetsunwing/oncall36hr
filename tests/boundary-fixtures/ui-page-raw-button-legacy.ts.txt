@@ -1,0 +1,4 @@
+// fixture: {"target":"src/ui/pages/__raw_ok__.tsx","eslint":null,"depcruise":null}
+export function RawOk() {
+  return <button type="button">繼續</button>;
+}

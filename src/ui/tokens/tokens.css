@@ -1,0 +1,458 @@
+/**
+ * 單一 token 來源。數值來自 src/ui/tokens/tokens.json，
+ * 由 src/ui/tokens/buildCss.ts 產生。唔好喺呢個檔手改色號或 px。
+ * 新 Layout G 畫面只用 --ui-*。--g-* 同舊名係別名。
+ */
+:root {
+  /* 字體 */
+  --ui-font-sans:
+    'DM Sans', Manrope, system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC',
+    'Microsoft JhengHei', sans-serif;
+  --ui-fw-regular: 400;
+  --ui-fw-medium: 500;
+  --ui-fw-semibold: 600;
+  --ui-fw-bold: 700;
+  --ui-lh-tight: 1.25;
+  --ui-lh-body: 1.45;
+
+  /* 字級（Layout G） */
+  --ui-fs-chip: 8px;
+  --ui-fs-badge: 7px;
+  --ui-fs-ref: 8px;
+  --ui-fs-caption: 9px;
+  --ui-fs-label: 10px;
+  --ui-fs-body: 13px;
+  --ui-fs-title: 13px;
+  --ui-fs-hud-clock: 16px;
+  --ui-fs-hud-muted: 11px;
+  --ui-fs-need: 13px;
+  --ui-fs-dock: 16px;
+  --ui-fs-confirm: 11px;
+  --ui-fs-cta: 26px;
+  --ui-fs-display: 42px;
+  --ui-fs-start-title: 84px;
+  --ui-fs-setup-title: 108px;
+  --ui-fs-monitor-value: 15px;
+  --ui-fs-monitor-label: 9px;
+
+  /* 顏色（Layout G #0d7380） */
+  --ui-bg: #e8eef1;
+  --ui-bg-setup: #f4f6f7;
+  --ui-bg-start: #0b0e12;
+  --ui-surface: #f7f9fa;
+  --ui-surface-solid: #ffffff;
+  --ui-surface-card: rgba(255, 255, 255, 0.97);
+  --ui-surface-hud: rgba(255, 255, 255, 0.95);
+  --ui-surface-need: rgba(255, 255, 255, 0.92);
+  --ui-surface-float: rgba(250, 252, 255, 0.98);
+  --ui-surface-start: #171c24;
+  --ui-text: #1a1a1a;
+  --ui-text-hud: #242e3d;
+  --ui-text-need: #1f2938;
+  --ui-text-strong: #212429;
+  --ui-text-on-accent: #ffffff;
+  --ui-muted: #737880;
+  --ui-muted-hud: #738594;
+  --ui-faint: #9ea6ad;
+  --ui-faint-setup: #8c9499;
+  --ui-line: #d9dee3;
+  --ui-line-strong: #adb2bd;
+  --ui-line-filter: #ebf0f5;
+  --ui-teal: #0d7380;
+  --ui-teal-soft: rgba(13, 115, 128, 0.14);
+  --ui-teal-soft-selected: rgba(13, 115, 128, 0.15);
+  --ui-teal-soft-menu: rgba(13, 115, 128, 0.13);
+  --ui-teal-soft-preview: rgba(13, 115, 128, 0.08);
+  --ui-teal-border: #0d7380;
+  --ui-teal-border-start: rgba(13, 115, 128, 0.35);
+  --ui-zone-selected: #33598c;
+  --ui-speed-selected: #3373b2;
+  --ui-dose-blue: #004dbf;
+  --ui-chip-bg: #f0f2f5;
+  --ui-chip-idle: #edf2f7;
+  --ui-chip-border: #d9dee3;
+  --ui-chip-text: #737880;
+  --ui-white: #ffffff;
+  --ui-white-08: rgba(255, 255, 255, 0.08);
+  --ui-white-45: rgba(255, 255, 255, 0.45);
+  --ui-white-85: rgba(255, 255, 255, 0.85);
+  --ui-bed-label-bg: rgba(18, 32, 41, 0.72);
+  --ui-need-track: #d1dbe3;
+
+  /* 語義色：neutral / info / warn / danger / success / critical */
+  --ui-tone-neutral-fg: #737880;
+  --ui-tone-neutral-bg: #f0f2f5;
+  --ui-tone-info-fg: #0d7380;
+  --ui-tone-info-bg: rgba(13, 115, 128, 0.14);
+  --ui-tone-warn-fg: #b86b0d;
+  --ui-tone-warn-bg: rgba(184, 107, 13, 0.15);
+  --ui-tone-danger-fg: #b82929;
+  --ui-tone-danger-bg: rgba(184, 41, 41, 0.13);
+  --ui-tone-success-fg: #148c4d;
+  --ui-tone-success-bg: rgba(20, 140, 77, 0.12);
+  --ui-tone-critical-fg: #eb4747;
+  --ui-tone-critical-bg: rgba(235, 71, 71, 0.14);
+
+  /* MEWS */
+  --ui-mews-low: #268c59;
+  --ui-mews-low-bg: rgba(38, 140, 89, 0.14);
+  --ui-mews-mid: #b86b0d;
+  --ui-mews-mid-bg: rgba(184, 107, 13, 0.15);
+  --ui-mews-high: #b82929;
+  --ui-mews-high-bg: rgba(184, 41, 41, 0.13);
+
+  /* 結果旗標 H / L / N */
+  --ui-flag-h: var(--ui-tone-danger-fg);
+  --ui-flag-h-bg: var(--ui-tone-danger-bg);
+  --ui-flag-l: #1f59b2;
+  --ui-flag-l-bg: rgba(31, 89, 178, 0.13);
+  --ui-flag-n: #737880;
+  --ui-flag-n-bg: #f0f2f5;
+  --ui-flag-latest-border: #1a1a1a;
+  --ui-flag-latest-width: 1.4px;
+
+  /* 途徑 PO / IV / IVF / IM / SC / NEB / SL */
+  --ui-route-po: #0d7380;
+  --ui-route-po-bg: rgba(13, 115, 128, 0.14);
+  --ui-route-iv: #7333a6;
+  --ui-route-iv-bg: rgba(115, 51, 166, 0.14);
+  --ui-route-ivf: #004dbf;
+  --ui-route-ivf-bg: rgba(0, 77, 191, 0.14);
+  --ui-route-im: #c45c26;
+  --ui-route-im-bg: rgba(196, 92, 38, 0.14);
+  --ui-route-sc: #9a7340;
+  --ui-route-sc-bg: rgba(154, 115, 64, 0.14);
+  --ui-route-neb: #2a8eb8;
+  --ui-route-neb-bg: rgba(42, 142, 184, 0.14);
+  --ui-route-sl: #c45a7a;
+  --ui-route-sl-bg: rgba(196, 90, 122, 0.14);
+
+  /* 化驗組徽章 */
+  --ui-badge-haem: #b82929;
+  --ui-badge-haem-bg: rgba(184, 41, 41, 0.13);
+  --ui-badge-biochem: #0d7380;
+  --ui-badge-biochem-bg: rgba(13, 115, 128, 0.13);
+  --ui-badge-xray: #b86b0d;
+  --ui-badge-xray-bg: rgba(184, 107, 13, 0.13);
+  --ui-badge-poct: #7333a6;
+  --ui-badge-poct-bg: rgba(115, 51, 166, 0.13);
+
+  /* 底欄 */
+  --ui-dock-observe: #40b87a;
+  --ui-dock-tests: #8c66d9;
+  --ui-dock-treat: #4085d9;
+  --ui-dock-resus: #eb4747;
+  --ui-dock-chat: rgba(255, 255, 255, 0.95);
+
+  /* Layout G 監察儀表面同波形（唔覆蓋下面嘅 --mon-*） */
+  --ui-mon-bg: rgba(15, 20, 26, 0.94);
+  --ui-mon-wave: #141a1f;
+  --ui-mon-param: #171c24;
+  --ui-wave-ecg: #33d973;
+  --ui-wave-pleth: #40bfe5;
+  --ui-wave-abp: #e5404d;
+  --ui-wave-rr: #f2d140;
+  --ui-wave-temp: #f28c33;
+  --ui-wave-nibp: #d9e5eb;
+
+  /* 正式監察儀 --mon-*（數值同舊 tokens.css 一樣） */
+  --mon-bg: #0d0d0d;
+  --mon-panel: #1b1b1b;
+  --mon-line: #2c2c2c;
+  --mon-ink: #e6e6e6;
+  --mon-dim: #9aa0a6;
+  --mon-green: #2ee86b;
+  --mon-green-ink: #052e16;
+  --mon-yellow: #ffd400;
+  --mon-yellow-ink: #1b1400;
+  --mon-red: #ff5a6a;
+  --mon-cyan: #37d4ff;
+  --mon-blue: #7eb6ff;
+  --mon-warn: #ffa94d;
+
+  /* 圓角 */
+  --ui-radius-card: 14px;
+  --ui-radius-chip: 4px;
+  --ui-radius-badge: 3px;
+  --ui-radius-filter: 8px;
+  --ui-radius-hud: 12px;
+  --ui-radius-hud-btn: 12px;
+  --ui-radius-need: 10px;
+  --ui-radius-phone: 22px;
+  --ui-radius-dock-chat: 16px;
+  --ui-radius-dock-chip: 14px;
+  --ui-radius-menu: 14px;
+  --ui-radius-menu-row: 10px;
+  --ui-radius-menu-selected: 6px;
+  --ui-radius-float: 18px;
+  --ui-radius-confirm: 8px;
+  --ui-radius-cta: 16px;
+  --ui-radius-setup: 20px;
+  --ui-radius-input: 4px;
+  --ui-radius-wave: 4px;
+  --ui-radius-param: 6px;
+
+  /* 間距 */
+  --ui-pad-card: 12px;
+  --ui-gap-hud: 10px;
+  --ui-gap-dock: 12px;
+  --ui-gap-row: 8px;
+  --ui-chip-pad-x: 6px;
+  --ui-chip-pad-y: 2px;
+  --ui-edge-right: 18px;
+  --ui-row-pr: 8px;
+  --ui-filter-size: 28px;
+  --ui-hud-btn-h: 46px;
+  --ui-dock-h: 56px;
+  --ui-need-w: 160px;
+  --ui-need-bar-h: 8px;
+  --ui-confirm-py: 9px;
+  --ui-confirm-px: 14px;
+
+  /* 陰影 */
+  --ui-shadow-hud: 0 4px 12px rgba(0, 0, 0, 0.18);
+  --ui-shadow-card: 0 4px 6px rgba(0, 0, 0, 0.18);
+  --ui-shadow-float: 0 8px 12px rgba(0, 0, 0, 0.22);
+  --ui-shadow-monitor: 0 4px 7px rgba(0, 0, 0, 0.28);
+  --ui-shadow-cta: 0 0 15px rgba(13, 115, 128, 0.55);
+  --ui-shadow-cta-setup: 0 0 15px rgba(13, 115, 128, 0.35);
+  --ui-shadow-setup: 0 6px 10px rgba(0, 0, 0, 0.15);
+  --ui-shadow-menu: 0 2px 4px rgba(0, 0, 0, 0.12);
+  --ui-shadow-start: 0 8px 12px rgba(0, 0, 0, 0.5);
+
+  /* 層級 */
+  --ui-z-base: 0;
+  --ui-z-raised: 1;
+  --ui-z-sticky: 10;
+  --ui-z-hud: 20;
+  --ui-z-dropdown: 40;
+  --ui-z-overlay: 60;
+  --ui-z-modal: 80;
+  --ui-z-toast: 90;
+  --ui-z-critical: 100;
+
+  /* 16:9 版面 */
+  --ui-frame-w: 1920px;
+  --ui-frame-h: 1080px;
+  --ui-viewport-w: 1280px;
+  --ui-viewport-h: 720px;
+  --ui-card-w: 420px;
+  --ui-monitor-wave-w: 270px;
+  --ui-monitor-param-w: 200px;
+  --ui-monitor-h: 200px;
+
+  /* --g-* 別名（舊 Layout G 示範繼續用到） */
+  --g-bg: var(--ui-bg);
+  --g-bg-setup: var(--ui-bg-setup);
+  --g-bg-start: var(--ui-bg-start);
+  --g-surface: var(--ui-surface);
+  --g-surface-solid: var(--ui-surface-solid);
+  --g-surface-card: var(--ui-surface-card);
+  --g-surface-hud: var(--ui-surface-hud);
+  --g-surface-need: var(--ui-surface-need);
+  --g-surface-float: var(--ui-surface-float);
+  --g-surface-start-panel: var(--ui-surface-start);
+  --g-monitor: var(--ui-mon-bg);
+  --g-monitor-panel: var(--ui-mon-param);
+  --g-monitor-wave: var(--ui-mon-wave);
+  --g-text: var(--ui-text);
+  --g-text-hud: var(--ui-text-hud);
+  --g-text-need: var(--ui-text-need);
+  --g-text-strong: var(--ui-text-strong);
+  --g-muted: var(--ui-muted);
+  --g-muted-hud: var(--ui-muted-hud);
+  --g-faint: var(--ui-faint);
+  --g-faint-setup: var(--ui-faint-setup);
+  --g-line: var(--ui-line);
+  --g-line-strong: var(--ui-line-strong);
+  --g-line-filter: var(--ui-line-filter);
+  --g-host-bg: var(--ui-line-strong);
+  --g-teal: var(--ui-teal);
+  --g-teal-soft: var(--ui-teal-soft);
+  --g-teal-soft-selected: var(--ui-teal-soft-selected);
+  --g-teal-soft-menu: var(--ui-teal-soft-menu);
+  --g-teal-soft-preview: var(--ui-teal-soft-preview);
+  --g-teal-tint: var(--ui-teal-soft-menu);
+  --g-teal-border: var(--ui-teal-border);
+  --g-teal-border-start: var(--ui-teal-border-start);
+  --g-zone-selected: var(--ui-zone-selected);
+  --g-speed-selected: var(--ui-speed-selected);
+  --g-dose-blue: var(--ui-dose-blue);
+  --g-ok: var(--ui-tone-success-fg);
+  --g-ok-soft: var(--ui-tone-success-bg);
+  --g-warn: var(--ui-tone-warn-fg);
+  --g-warn-soft: var(--ui-tone-warn-bg);
+  --g-danger: var(--ui-tone-danger-fg);
+  --g-danger-soft: var(--ui-tone-danger-bg);
+  --g-grade-h: var(--ui-flag-h);
+  --g-grade-h-soft: var(--ui-flag-h-bg);
+  --g-grade-l: var(--ui-flag-l);
+  --g-grade-l-soft: var(--ui-flag-l-bg);
+  --g-grade-n: var(--ui-flag-n);
+  --g-mews-green: var(--ui-mews-low);
+  --g-mews-amber: var(--ui-mews-mid);
+  --g-mews-red: var(--ui-mews-high);
+  --g-route-po: var(--ui-route-po);
+  --g-route-po-bg: var(--ui-route-po-bg);
+  --g-route-iv: var(--ui-route-iv);
+  --g-route-iv-bg: var(--ui-route-iv-bg);
+  --g-route-ivf: var(--ui-route-ivf);
+  --g-route-ivf-bg: var(--ui-route-ivf-bg);
+  --g-route-im: var(--ui-route-im);
+  --g-route-im-bg: var(--ui-route-im-bg);
+  --g-route-sc: var(--ui-route-sc);
+  --g-route-sc-bg: var(--ui-route-sc-bg);
+  --g-route-neb: var(--ui-route-neb);
+  --g-route-neb-bg: var(--ui-route-neb-bg);
+  --g-route-sl: var(--ui-route-sl);
+  --g-route-sl-bg: var(--ui-route-sl-bg);
+  --g-badge-haem: var(--ui-badge-haem);
+  --g-badge-haem-bg: var(--ui-badge-haem-bg);
+  --g-badge-biochem: var(--ui-badge-biochem);
+  --g-badge-biochem-bg: var(--ui-badge-biochem-bg);
+  --g-badge-xray: var(--ui-badge-xray);
+  --g-badge-xray-bg: var(--ui-badge-xray-bg);
+  --g-badge-poct: var(--ui-badge-poct);
+  --g-badge-poct-bg: var(--ui-badge-poct-bg);
+  --g-dock-observe: var(--ui-dock-observe);
+  --g-dock-tests: var(--ui-dock-tests);
+  --g-dock-treat: var(--ui-dock-treat);
+  --g-dock-resus: var(--ui-dock-resus);
+  --g-dock-chat: var(--ui-dock-chat);
+  --g-chip-bg: var(--ui-chip-bg);
+  --g-chip-idle: var(--ui-chip-idle);
+  --g-chip-border: var(--ui-chip-border);
+  --g-chip-text: var(--ui-chip-text);
+  --g-chip-selected-bg: var(--ui-teal-soft-selected);
+  --g-chip-selected-border: var(--ui-teal);
+  --g-chip-selected-text: var(--ui-teal);
+  --g-chip-history-bg: var(--ui-chip-bg);
+  --g-chip-current-border-width: var(--ui-flag-latest-width);
+  --g-chip-filter-selected-border: var(--ui-text);
+  --g-radius-card: var(--ui-radius-card);
+  --g-radius-chip: var(--ui-radius-chip);
+  --g-radius-badge: var(--ui-radius-badge);
+  --g-radius-filter: var(--ui-radius-filter);
+  --g-radius-hud: var(--ui-radius-hud);
+  --g-radius-hud-lg: var(--ui-radius-hud-btn);
+  --g-radius-need: var(--ui-radius-need);
+  --g-radius-phone: var(--ui-radius-phone);
+  --g-radius-dock-chat: var(--ui-radius-dock-chat);
+  --g-radius-dock-chip: var(--ui-radius-dock-chip);
+  --g-radius-btn: var(--ui-radius-hud-btn);
+  --g-radius-menu-row: var(--ui-radius-menu-row);
+  --g-radius-menu-selected: var(--ui-radius-menu-selected);
+  --g-radius-float: var(--ui-radius-float);
+  --g-radius-confirm: var(--ui-radius-confirm);
+  --g-radius-cta: var(--ui-radius-cta);
+  --g-radius-setup: var(--ui-radius-setup);
+  --g-radius-input: var(--ui-radius-input);
+  --g-radius-wave: var(--ui-radius-wave);
+  --g-radius-param: var(--ui-radius-param);
+  --g-pad-card: var(--ui-pad-card);
+  --g-gap-row: var(--ui-gap-row);
+  --g-gap-hud: var(--ui-gap-hud);
+  --g-gap-dock: var(--ui-gap-dock);
+  --g-edge-right: var(--ui-edge-right);
+  --g-hud-btn-h: var(--ui-hud-btn-h);
+  --g-dock-h: var(--ui-dock-h);
+  --g-filter-size: var(--ui-filter-size);
+  --g-viewport-w: var(--ui-viewport-w);
+  --g-viewport-h: var(--ui-viewport-h);
+  --g-fs-chip: var(--ui-fs-chip);
+  --g-fs-badge: var(--ui-fs-badge);
+  --g-fs-caption: var(--ui-fs-caption);
+  --g-fs-label: var(--ui-fs-label);
+  --g-fs-body: var(--ui-fs-body);
+  --g-fs-title: var(--ui-fs-title);
+  --g-fs-hud-clock: var(--ui-fs-hud-clock);
+  --g-fs-hud-muted: var(--ui-fs-hud-muted);
+  --g-fs-dock: var(--ui-fs-dock);
+  --g-fs-confirm: var(--ui-fs-confirm);
+  --g-fs-display: var(--ui-fs-display);
+  --g-fs-cta: var(--ui-fs-cta);
+  --g-fs-monitor: var(--ui-fs-monitor-value);
+  --g-fw-regular: var(--ui-fw-regular);
+  --g-fw-medium: var(--ui-fw-medium);
+  --g-fw-semibold: var(--ui-fw-semibold);
+  --g-fw-bold: var(--ui-fw-bold);
+  --g-shadow-hud: var(--ui-shadow-hud);
+  --g-shadow-card: var(--ui-shadow-card);
+  --g-shadow-float: var(--ui-shadow-float);
+  --g-shadow-monitor: var(--ui-shadow-monitor);
+  --g-shadow-cta: var(--ui-shadow-cta);
+  --g-shadow-cta-setup: var(--ui-shadow-cta-setup);
+  --g-shadow-setup: var(--ui-shadow-setup);
+  --g-shadow-menu: var(--ui-shadow-menu);
+  --g-shadow-start-panel: var(--ui-shadow-start);
+  --g-ecg: var(--ui-wave-ecg);
+  --g-pleth: var(--ui-wave-pleth);
+  --g-abp: var(--ui-wave-abp);
+  --g-rr: var(--ui-wave-rr);
+  --g-temp: var(--ui-wave-temp);
+  --g-nibp: var(--ui-wave-nibp);
+  --g-need-track: var(--ui-need-track);
+  --g-white: var(--ui-white);
+  --g-white-08: var(--ui-white-08);
+  --g-white-45: var(--ui-white-45);
+  --g-white-85: var(--ui-white-85);
+  --g-bed-label-bg: var(--ui-bed-label-bg);
+
+  /* 舊畫面別名（--accent 仍係 #107c67；#/creator 未遷移） */
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+  --fs-lg: 18px;
+  --fs-md: 15px;
+  --fs-body: 13px;
+  --fs-sm: 12px;
+  --fs-xs: 11px;
+  --bg: #eef3f4;
+  --surface: #ffffff;
+  --text: #1d2933;
+  --muted: #596273;
+  --border: #dce4e6;
+  --accent: #107c67;
+  --accent-text: #ffffff;
+  --accent-soft: #e5f5f1;
+  --ok-bg: #e5f5f1;
+  --ok-text: #0f6e5c;
+  --error-bg: #fdecec;
+  --error-text: #9b2c2c;
+  --info-bg: #e8f4f2;
+  --info-text: #0f6e5c;
+  --blocked-bg: #fff6e0;
+  --blocked-text: #7a4e00;
+  --surface-2: #f1f4f7;
+  --border-strong: #8794a0;
+  --border-ok: #b7e0cc;
+  --border-warn: #e2c48c;
+  --border-danger: #e7c5c5;
+  --warn-text: #7a4e00;
+  --warn-bg: #fff6e0;
+  --warn-strong: #b7791f;
+  --danger-text: #7f1d1d;
+  --danger-bg: #fde0e0;
+  --purple-text: #4a1d96;
+  --purple-bg: #efe7fb;
+  --overlay: rgb(16 28 32 / 48%);
+  --overlay-strong: rgb(29 41 51 / 35%);
+  --warn-tint: rgb(183 121 31 / 12%);
+  --band-low: #2e9e6b;
+  --band-mid: #e5b400;
+  --band-high: #e07a1f;
+  --band-critical: #d63b3b;
+  --card-shadow: 0 4px 18px rgb(40 65 69 / 3.5%);
+  --header-shadow: 0 4px 16px rgb(30 57 62 / 4%);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --btn-height: 34px;
+  --btn-height-sm: 28px;
+  --btn-radius: 8px;
+  --btn-font: 13px;
+}
