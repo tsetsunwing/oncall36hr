@@ -61,7 +61,11 @@ export function BedZoom({
           aria-hidden="true"
         />
         <div className="bz-slot bz-slot--monitor" style={slot(24, 100, 470, 200)}>
-          <div className="bz-monitor-host" data-testid="cardiac-monitor" data-design="revised">
+          <div
+            className="bz-monitor-host frame-desktop"
+            data-testid="cardiac-monitor"
+            data-design="revised"
+          >
             <MonitorPanel
               patient={previewPatient(patient)}
               monitor={previewMonitor(nibp)}

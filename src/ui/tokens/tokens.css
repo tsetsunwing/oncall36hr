@@ -4,10 +4,9 @@
  * 新 Layout G 畫面只用 --ui-*。--g-* 同舊名係別名。
  */
 :root {
+
   /* 字體 */
-  --ui-font-sans:
-    'DM Sans', Manrope, system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC',
-    'Microsoft JhengHei', sans-serif;
+  --ui-font-sans: 'DM Sans', Manrope, system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
   --ui-fw-regular: 400;
   --ui-fw-medium: 500;
   --ui-fw-semibold: 600;
@@ -86,6 +85,7 @@
   --ui-tone-info-bg: rgba(13, 115, 128, 0.14);
   --ui-tone-warn-fg: #b86b0d;
   --ui-tone-warn-bg: rgba(184, 107, 13, 0.15);
+  --ui-marker-tube: #e79639;
   --ui-tone-danger-fg: #b82929;
   --ui-tone-danger-bg: rgba(184, 41, 41, 0.13);
   --ui-tone-success-fg: #148c4d;

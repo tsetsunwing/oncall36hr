@@ -100,7 +100,10 @@ describe('UiPreviewPage', () => {
     expect(screen.getByTestId('result-cxr')).toHaveTextContent('CXR [X-Ray]');
 
     const beforeNibp = screen.getByTestId('vital-bp').textContent;
-    await user.click(screen.getByTestId('measure-nibp'));
+    await user.click(screen.getByTestId('dock-observe'));
+    await user.click(screen.getByRole('menuitem', { name: '量 NIBP' }));
+    await user.click(screen.getByRole('menuitem', { name: '即時量度' }));
+    await user.click(screen.getByRole('button', { name: '確認醫囑' }));
     expect(screen.getByTestId('vital-bp').textContent).not.toBe(beforeNibp);
     expect(screen.getByTestId('action-log')).toHaveTextContent('NIBP');
     expect(screen.getByTestId('chat-history')).toHaveTextContent('血壓量完喇');

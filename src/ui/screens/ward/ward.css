@@ -59,22 +59,28 @@
 
 .wp-hud-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--ui-gap-hud);
+  gap: var(--ui-gap-row);
   flex-wrap: nowrap;
   min-width: 0;
-  overflow: hidden;
   pointer-events: auto;
 }
 
-.wp-hud-card.ui-prim-card {
+.wp-hud-spacer {
+  flex: 1 1 auto;
+  min-width: var(--ui-gap-hud);
+  pointer-events: none;
+}
+
+.wp-chip {
   display: flex;
-  align-items: center;
-  gap: var(--ui-gap-row);
+  flex-direction: column;
+  flex: 0 1 auto;
+  justify-content: center;
   min-width: 0;
   background: var(--ui-surface-hud);
   box-shadow: var(--ui-shadow-hud);
+  border-radius: var(--ui-radius-hud);
   padding: var(--ui-gap-row) var(--ui-pad-card);
 }
 
@@ -96,15 +102,14 @@
   color: var(--ui-text-on-accent);
 }
 
-.wp-actions [data-testid^='zone-'][aria-pressed='true'] {
+.wp-hud [data-testid^='zone-'][aria-pressed='true'] {
   background: var(--ui-zone-selected);
   border-color: var(--ui-zone-selected);
   color: var(--ui-text-on-accent);
 }
 
 .wp-clock {
-  display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
   min-width: calc(var(--ui-need-w) / 2);
 }
 
@@ -121,35 +126,23 @@
   color: var(--ui-text-hud);
 }
 
-.wp-hud-row > .wp-hud-card:first-child {
-  flex: 1 1 auto;
-  overflow: hidden;
-}
-
-.wp-hud-row > .wp-hud-card:last-child {
-  flex-shrink: 0;
-}
-
-.wp-needs {
-  display: flex;
-  gap: var(--ui-gap-row);
-  min-width: 0;
-}
-
 .wp-need {
   width: auto;
   min-width: 0;
-  flex: 1 1 auto;
-  max-width: calc(var(--ui-need-w) - var(--ui-gap-hud) - var(--ui-gap-hud));
+  flex: 0 1 calc(var(--ui-need-w) / 2);
+  max-width: var(--ui-need-w);
 }
 
-.wp-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-gap-row);
-  flex-wrap: nowrap;
-  min-width: 0;
-  overflow: hidden;
+.wp-hud .wp-hud-phone.ui-prim-icon-btn {
+  width: var(--ui-hud-btn-h);
+  height: var(--ui-hud-btn-h);
+  min-width: var(--ui-hud-btn-h);
+  min-height: var(--ui-hud-btn-h);
+  flex: 0 0 auto;
+  border-radius: var(--ui-radius-phone);
+  background: var(--ui-surface-hud);
+  box-shadow: var(--ui-shadow-hud);
+  color: var(--ui-text-hud);
 }
 
 .wp-scene {

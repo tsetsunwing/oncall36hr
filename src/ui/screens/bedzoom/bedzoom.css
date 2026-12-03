@@ -32,6 +32,8 @@
 
 .bz-slot--body {
   z-index: var(--ui-z-hud);
+  min-width: calc(var(--ui-need-w) * 2);
+  min-height: calc(var(--ui-monitor-h) * 2 + var(--ui-hud-btn-h));
 }
 
 .bz-slot--chat {
@@ -110,6 +112,9 @@
 }
 
 .bz-monitor-host {
+  container-type: size;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -117,39 +122,31 @@
   box-shadow: var(--ui-shadow-monitor);
 }
 
+/* 正式桌面監察儀畫在 470×200 設計尺寸，再縮進槽裡，避免 1280 裁切。 */
 .bz-monitor-host .monitor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--ui-monitor-param-w);
-  grid-template-rows: auto minmax(0, 1fr);
-  width: 100%;
-  height: 100%;
+  width: calc(var(--ui-monitor-wave-w) + var(--ui-monitor-param-w));
+  height: var(--ui-monitor-h);
+  transform: scale(calc(100cqw / (var(--ui-monitor-wave-w) + var(--ui-monitor-param-w))));
+  transform-origin: top left;
 }
 
-.bz-monitor-host .monitor-body {
-  display: contents;
-}
-
-.bz-monitor-host .monitor-head {
-  grid-column: 1;
-  grid-row: 1;
-  border-bottom: 0;
-}
-
-.bz-monitor-host .waves {
-  grid-column: 1;
-  grid-row: 2;
+.bz-monitor-host .wave-lead {
+  appearance: none;
+  width: auto;
+  height: auto;
   min-height: 0;
+  padding: 0;
+  color: inherit;
+  pointer-events: none;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: var(--ui-fw-bold);
 }
 
-.bz-monitor-host .tiles {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  grid-template-columns: 1fr;
-  min-height: 0;
-}
-
-.bz-monitor-host .monitor-foot,
-.bz-monitor-host .monitor-note {
+.bz-monitor-host .measure-mark,
+.bz-monitor-host .monitor-note,
+.bz-monitor-host .wave-pick {
   display: none;
 }
 
@@ -194,9 +191,12 @@
 }
 
 .bz .bz-marker .ui-prim-badge {
+  min-width: 0;
+  padding: 0 var(--ui-chip-pad-y);
   color: var(--ui-text-on-accent);
   border-color: transparent;
   border-radius: var(--ui-radius-card);
+  font-size: var(--ui-fs-caption);
   line-height: 1;
   white-space: nowrap;
 }
@@ -214,9 +214,9 @@
 }
 
 .bz .bz-marker--tube .ui-prim-badge {
-  background: var(--ui-tone-warn-bg);
-  color: var(--ui-text);
-  border-color: var(--ui-tone-warn-fg);
+  background: var(--ui-marker-tube);
+  color: var(--ui-text-on-accent);
+  border-color: transparent;
 }
 
 .bz .bz-marker--art .ui-prim-badge {
@@ -225,11 +225,12 @@
 
 .bz-neuro {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
-  flex-shrink: 0;
   gap: var(--ui-chip-pad-y);
   width: 100%;
   padding: var(--ui-gap-row);
+  overflow: hidden;
   background: var(--ui-chip-bg);
   border-radius: var(--ui-radius-chip);
 }
@@ -240,14 +241,18 @@
   justify-content: space-between;
   gap: var(--ui-gap-row);
   width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .bz-neuro-copy {
   display: flex;
   flex: 1 1 auto;
-  flex-wrap: wrap;
-  column-gap: var(--ui-gap-row);
+  flex-wrap: nowrap;
+  gap: var(--ui-gap-row);
   min-width: 0;
+  overflow: hidden;
 }
 
 .bz-neuro-label {
@@ -258,12 +263,19 @@
 
 .bz-neuro-value {
   color: var(--ui-text);
+  overflow: hidden;
   font-size: var(--ui-fs-label);
   font-weight: var(--ui-fw-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bz-neuro-row .ui-prim-icon-btn {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  width: calc(var(--ui-fs-label) + var(--ui-fs-hud-muted));
+  height: calc(var(--ui-fs-label) + var(--ui-fs-hud-muted));
+  min-width: 0;
+  min-height: 0;
 }
 
 .bz-mar-list,

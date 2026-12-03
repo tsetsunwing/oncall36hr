@@ -114,6 +114,7 @@ export function tokenDeclarations(): TokenDecl[] {
   push('tone', '--ui-tone-info-bg', c.tealSoft);
   push('tone', '--ui-tone-warn-fg', c.warn);
   push('tone', '--ui-tone-warn-bg', c.warnSoft);
+  push('tone', '--ui-marker-tube', c.markerTube);
   push('tone', '--ui-tone-danger-fg', c.gradeH);
   push('tone', '--ui-tone-danger-bg', c.gradeHSoft);
   push('tone', '--ui-tone-success-fg', c.ok);
