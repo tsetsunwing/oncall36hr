@@ -4,9 +4,10 @@
  * 新 Layout G 畫面只用 --ui-*。--g-* 同舊名係別名。
  */
 :root {
-
   /* 字體 */
-  --ui-font-sans: 'DM Sans', Manrope, system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --ui-font-sans:
+    'DM Sans', Manrope, system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC',
+    'Microsoft JhengHei', sans-serif;
   --ui-fw-regular: 400;
   --ui-fw-medium: 500;
   --ui-fw-semibold: 600;
