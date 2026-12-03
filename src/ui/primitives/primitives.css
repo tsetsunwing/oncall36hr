@@ -448,7 +448,8 @@
 .ui-prim-stepper__value {
   width: 48px;
   height: 28px;
-  min-height: 0;
+  min-height: 28px;
+  max-height: 28px;
   text-align: center;
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius-input);
@@ -458,8 +459,14 @@
   color: var(--ui-text);
   box-sizing: border-box;
 }
+.ui-prim-stepper .ui-prim-icon-btn.ui-prim-icon-btn--compact {
+  min-height: 28px;
+  max-height: 28px;
+  height: 28px;
+}
 .ui-prim-stepper .ui-prim-chip {
   min-height: 28px;
+  max-height: 28px;
 }
 
 /* ListRow */
@@ -939,4 +946,14 @@ html.ui-prim-modal-open {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .ui-prim-scope .ui-prim-stepper > .ui-prim-icon-btn,
+  .ui-prim-scope .ui-prim-stepper > .ui-prim-stepper__value,
+  .ui-prim-scope .ui-prim-stepper > .ui-prim-chip {
+    min-height: 28px;
+    max-height: 28px;
+    height: 28px;
+  }
 }

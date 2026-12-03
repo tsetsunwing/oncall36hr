@@ -59,7 +59,7 @@ test.describe('UI Kit route', () => {
     );
     const stepperRow = await boxHeights(
       page,
-      '[data-testid="ui-kit-stepper-demo"] .ui-prim-icon-btn, [data-testid="ui-kit-stepper-demo"] .ui-prim-stepper__value, [data-testid="ui-kit-stepper-demo"] .ui-prim-chip',
+      '[data-testid="ui-kit-stepper-demo"] > .ui-prim-icon-btn, [data-testid="ui-kit-stepper-demo"] > .ui-prim-stepper__value, [data-testid="ui-kit-stepper-demo"] > .ui-prim-chip--unit',
     );
     const chipHeights = chipRow.map((b) => b.height);
     const stepHeights = stepperRow.map((b) => b.height);
