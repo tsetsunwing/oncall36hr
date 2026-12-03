@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type Route = 'start' | 'settings' | 'game' | 'demo-layout-g' | 'creator';
+export type Route = 'start' | 'settings' | 'game' | 'demo-layout-g' | 'creator' | 'ui-kit';
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, '').split('?')[0] ?? '';
@@ -8,6 +8,7 @@ export function parseRoute(hash: string): Route {
   if (path === '/game') return 'game';
   if (path === '/demo/layout-g') return 'demo-layout-g';
   if (path === '/creator') return 'creator';
+  if (path === '/ui-kit') return 'ui-kit';
   return 'start';
 }
 
@@ -38,6 +39,10 @@ export function navigate(route: Route): void {
   }
   if (route === 'creator') {
     window.location.hash = '#/creator';
+    return;
+  }
+  if (route === 'ui-kit') {
+    window.location.hash = '#/ui-kit';
     return;
   }
   window.location.hash = route === 'start' ? '#/' : `#/${route}`;

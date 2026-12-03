@@ -228,7 +228,7 @@ export function ensureLayoutGTokensInjected(): void {
   const body = Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v};`)
     .join('\n');
-  const css = `/* generated from src/demo/layout-g/tokens.json — do not hand-edit */\n.lg-demo,\n.layout-g-demo-host,\na.lg-entrance-link {\n${body}\n}\n`;
+  const css = `/* generated from src/demo/layout-g/tokens.json — do not hand-edit */\n.lg-demo,\n.layout-g-demo-host,\n.ui-kit-host,\na.lg-entrance-link {\n${body}\n}\n`;
   let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
   if (!el) {
     el = document.createElement('style');
