@@ -30,8 +30,12 @@
   display: flex;
 }
 
-.bz-slot--chat {
+.bz-slot--body {
   z-index: var(--ui-z-hud);
+}
+
+.bz-slot--chat {
+  z-index: var(--ui-z-raised);
 }
 
 .bz-slot--dock {
@@ -244,13 +248,6 @@
   opacity: 0.8;
 }
 
-.bz-mon-param-read {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-chip-pad-x);
-  min-width: 0;
-}
-
 .bz-mon-param strong {
   font-size: var(--ui-fs-monitor-value);
   font-variant-numeric: tabular-nums;
@@ -273,16 +270,6 @@
   color: var(--ui-wave-abp);
 }
 .bz-mon-param--nibp {
-  color: var(--ui-wave-nibp);
-}
-
-.bz-mon-measure.ui-prim-icon-btn {
-  width: var(--ui-fs-hud-clock);
-  height: var(--ui-fs-hud-clock);
-  min-width: var(--ui-fs-hud-clock);
-  max-width: var(--ui-fs-hud-clock);
-  min-height: 0;
-  max-height: var(--ui-fs-hud-clock);
   color: var(--ui-wave-nibp);
 }
 

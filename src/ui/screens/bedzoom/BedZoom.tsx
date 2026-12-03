@@ -39,7 +39,6 @@ export function BedZoom({
   nibp,
   onSubmit,
   onChat,
-  onMeasureNibp,
 }: {
   patient: MockPatient;
   mar: MarRow[];
@@ -49,7 +48,6 @@ export function BedZoom({
   nibp: NibpReading;
   onSubmit: (draft: OrderDraft) => void;
   onChat: (text: string) => void;
-  onMeasureNibp: () => void;
 }) {
   const lines = chat.slice(-6);
   return (
@@ -69,7 +67,6 @@ export function BedZoom({
             complaint={patient.complaint}
             mews={mewsFor(patient.bedId)}
             nibp={nibp}
-            onMeasureNibp={onMeasureNibp}
           />
         </div>
         <div className="bz-slot bz-slot--body" style={slot(24, 336, 322, 618)}>

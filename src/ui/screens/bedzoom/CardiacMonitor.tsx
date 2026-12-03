@@ -1,6 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Activity } from 'lucide-react';
-import { Badge, IconButton } from '@/ui/primitives';
+import { useEffect, useState } from 'react';
+import { Badge } from '@/ui/primitives';
 import { mewsTone, type NibpReading } from '@/ui/mock/clinicalMock';
 
 const ECG = '0,14 18,14 24,14 28,4 32,22 36,14 58,14 66,14 70,6 74,20 78,14 120,14';
@@ -39,7 +38,6 @@ export function CardiacMonitor({
   complaint,
   mews,
   nibp,
-  onMeasureNibp,
 }: {
   bedId: string;
   patientName: string;
@@ -48,7 +46,6 @@ export function CardiacMonitor({
   complaint: string;
   mews: number;
   nibp: NibpReading;
-  onMeasureNibp: () => void;
 }) {
   const hr = useGentle(91, 2);
   const spo2 = useGentle(92, 1);
@@ -93,17 +90,6 @@ export function CardiacMonitor({
           label="NIBP"
           unit="mmHg"
           value={`${String(nibp.sys)}/${String(nibp.dia)}`}
-          measure={
-            <IconButton
-              icon={Activity}
-              compact
-              variant="ghost"
-              className="bz-mon-measure"
-              aria-label="量 NIBP"
-              data-testid="nibp-measure"
-              onClick={onMeasureNibp}
-            />
-          }
         />
         <Param testId="vital-rr" tone="rr" label="RR" unit="/min" value={String(rr)} />
         <Param testId="vital-temp" tone="temp" label="Temp" unit="°C" value="36.8" />
@@ -125,14 +111,12 @@ function Param({
   label,
   unit,
   value,
-  measure,
 }: {
   testId: string;
   tone: string;
   label: string;
   unit: string;
   value: string;
-  measure?: ReactNode;
 }) {
   return (
     <li className={`bz-mon-param bz-mon-param--${tone}`}>
@@ -140,10 +124,7 @@ function Param({
         <span>{label}</span>
         <span className="bz-mon-unit">{unit}</span>
       </span>
-      <span className="bz-mon-param-read">
-        {measure}
-        <strong data-testid={testId}>{value}</strong>
-      </span>
+      <strong data-testid={testId}>{value}</strong>
     </li>
   );
 }

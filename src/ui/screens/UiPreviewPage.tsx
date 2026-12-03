@@ -151,16 +151,6 @@ export function UiPreviewPage() {
             nibp={nibp}
             onSubmit={submit}
             onChat={sendChat}
-            onMeasureNibp={() =>
-              submit({
-                category: 'nibp',
-                summary: '量 NIBP',
-                drug: 'NIBP',
-                doseLine: 'cuff',
-                route: 'NOTE',
-                section: 'given',
-              })
-            }
           />
         ) : null}
       </div>

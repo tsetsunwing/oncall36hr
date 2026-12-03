@@ -71,6 +71,19 @@ test.describe('Ward floor and bed zoom preview', () => {
     const results = (await boxes(page, '[data-testid="results-card"]'))[0];
     expect(body && chat && overlaps(body, chat)).toBeTruthy();
     expect(mar && chat && !overlaps(mar, chat)).toBeTruthy();
+    const stackTop = await page.evaluate(() => {
+      const bodyEl = document.querySelector('[data-testid="body-card"]');
+      const chatEl = document.querySelector('[data-testid="chat-history"]');
+      if (!(bodyEl instanceof HTMLElement) || !(chatEl instanceof HTMLElement)) return '';
+      const bodyBox = bodyEl.getBoundingClientRect();
+      const chatBox = chatEl.getBoundingClientRect();
+      const x = Math.max(bodyBox.left, chatBox.left) + 12;
+      const y = Math.max(bodyBox.top, chatBox.top) + 12;
+      return document.elementFromPoint(x, y)?.closest('[data-testid="body-card"]')
+        ? 'body'
+        : 'other';
+    });
+    expect(stackTop).toBe('body');
     expect(results && dock && results.y + results.height <= dock.y + 1).toBeTruthy();
 
     const layout = await page.evaluate(() => {
@@ -134,7 +147,11 @@ test.describe('Ward floor and bed zoom preview', () => {
     await expect(page.getByTestId('result-abg')).toBeVisible();
 
     const nibp = await page.getByTestId('nibp-value').innerText();
-    await page.getByTestId('nibp-measure').click();
+    await expect(page.getByRole('button', { name: '量 NIBP' })).toHaveCount(0);
+    await page.getByTestId('dock-observe').click();
+    await page.getByRole('menuitem', { name: '量 NIBP' }).click();
+    await page.getByRole('menuitem', { name: '即時量度' }).click();
+    await page.getByRole('button', { name: '確認醫囑' }).click();
     await expect(page.getByTestId('nibp-value')).not.toHaveText(nibp);
     await expect(page.getByTestId('action-log')).toContainText('NIBP');
     await expect(page.getByTestId('chat-history')).toContainText('血壓量完喇');
